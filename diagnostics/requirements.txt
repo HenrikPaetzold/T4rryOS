@@ -1,0 +1,5 @@
+# The console's only dependencies, pinned. t4rry-diag installs them into
+# diagnostics/.venv on the first start and again whenever this file changes.
+# Their own dependencies are left to pip, so Python 3.9 to 3.14 all resolve.
+textual==8.2.8
+pyserial==3.5

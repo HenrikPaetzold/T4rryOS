@@ -1,0 +1,31 @@
+# Private: own configuration, silkscreen signature, application
+t4rryos.conf
+hardware/private/
+documentation/sph/
+
+build/
+flash/
+t4rryos/src/BuildVersion.h
+t4rryos/src/UserConfig.h
+t4rryos/src/adapters/own/
+t4rryos/src/portal/PageAssetLocal.h
+*.bin
+*.elf
+*.map
+*.uf2
+.DS_Store
+__pycache__/
+
+# KiCad
+*.kicad_prl
+*.lck
+**/.history/
+*-backups/
+fp-info-cache
+_autosave-*
+hardware/hardware1/pcb/*.step
+hardware/hardware1/pcb/fab/
+hardware/hardware2/pcb/fab/
+
+diagnostics/.venv/
+diagnostics/exports/

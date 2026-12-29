@@ -1,0 +1,86 @@
+/* No double-tap zoom on the steppers. */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: 30rem;
+  margin: 0 auto;
+  /* The page runs under the status bar (viewport-fit=cover). */
+  padding: calc(env(safe-area-inset-top) + 1rem + var(--room, 0px)) 1rem calc(env(safe-area-inset-bottom) + 2.5rem);
+  transition: padding .25s ease;
+  overflow-anchor: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.jump .wrap { transition: none; }
+
+.top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .2rem .2rem 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 1.2rem;
+  box-shadow: var(--shadow);
+}
+
+.hint {
+  margin: .5rem 0 0;
+  font-size: .8rem;
+  color: var(--mute);
+}
+
+hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 1.2rem 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
+
+td {
+  padding: .45rem .2rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+tr.crit td { color: var(--bad); font-weight: 600; }
+
+@keyframes drop {
+  from { transform: translateY(-8px); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

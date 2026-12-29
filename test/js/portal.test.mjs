@@ -1,0 +1,421 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadPortal, status } from "./portal.mjs";
+
+// "label: value (dot)"
+function info(p) {
+  p.run("infoOpen = true; drawInfo()");
+  const html = p.el("info").innerHTML;
+  return [...html.matchAll(/<div class="ir[^"]*">(?:<i class="(\w*)"><\/i>)?<span>([^<]*)<\/span><b>([^<]*)<\/b>/g)]
+    .map((m) => `${m[2]}: ${m[3]} (${m[1] || "ohne"})`);
+}
+
+async function online(p, over) {
+  await p.respond("/api/status", status(over));
+}
+
+test("numbers use a decimal comma, the device gets a point", () => {
+  const p = loadPortal();
+  assert.equal(p.run('fmt(13.237, 2, "V")'), "13,24 V");
+  assert.equal(p.run('fmt(null, 1, "A")'), "-- A");
+  p.el("bpCutoffV").value = "11,9";
+  assert.equal(p.run('val("bpCutoffV")'), "11.9");
+});
+
+test("durations and day words", () => {
+  const p = loadPortal();
+  assert.equal(p.run("dayWord(1)"), "1 Tag");
+  assert.equal(p.run("dayWord(3)"), "3 Tage");
+  assert.equal(p.run("span(42)"), "42 s");
+  assert.equal(p.run("span(3 * 3600 + 120)"), "3 Std 2 Min");
+});
+
+test("big number, days left and the charge pill", async () => {
+  const p = loadPortal();
+  await online(p);
+  assert.equal(p.el("days").firstChild.textContent, "reicht noch ~2 Tage");
+  assert.equal(p.el("state").textContent, "Laden freigegeben · kein Ladestrom");
+  assert.ok(!p.el("state").className.includes("charging"));
+
+  p.run("tick()");
+  await online(p, { currentA: 18.6, daysLeft: 0 });
+  assert.equal(p.el("state").textContent, "Laden freigegeben · lädt");
+  assert.ok(p.el("state").className.includes("charging"));
+  assert.equal(p.el("days").firstChild.textContent, "reicht noch < 1 Tag");
+  assert.equal(p.el("ampL").textContent, "Laden");
+
+  p.run("tick()");
+  await online(p, { blockReason: "cold", tempC: 3.1, currentA: 0 });
+  assert.equal(p.el("state").textContent, "Laden pausiert: zu kalt");
+  assert.equal(p.el("state").className.trim(), "pill cold");
+
+  p.run("tick()");
+  await online(p, { currentA: null, socValid: false });
+  assert.equal(p.el("state").textContent, "Laden freigegeben");   // no shunt, no measurement
+});
+
+test("the reserve has its own text and colour", async () => {
+  const p = loadPortal();
+  await online(p, { reservePct: 20, socPercent: 21 });
+  assert.equal(p.el("bar").style.background, "var(--accent)");
+  assert.equal(p.el("days").firstChild.textContent, "reicht noch ~2 Tage");
+  assert.equal(p.el("days").firstChild.className, "");
+
+  p.run("tick()");
+  await online(p, { reservePct: 20, socPercent: 16, daysLeft: 0 });
+  assert.equal(p.el("days").firstChild.className, "pill wait");
+  assert.equal(p.el("days").firstChild.textContent, "Reserve, bitte laden");
+  assert.equal(p.el("bar").style.background, "var(--warn)");
+
+  p.run("tick()");
+  await online(p, { reservePct: 20, socPercent: 16, daysLeft: 0, currentA: 9 });
+  assert.equal(p.el("days").firstChild.textContent, "Reserve, lädt");
+
+  p.run("tick()");
+  await online(p, { reservePct: 20, socPercent: 9, daysLeft: 0, bpWarning: true });
+  assert.equal(p.el("bar").style.background, "var(--bad)");
+  assert.equal(p.el("days").firstChild.className, "pill bad");
+  assert.equal(p.el("days").firstChild.textContent, "Schaltet bald ab, bitte laden");
+});
+
+test("popover never claims device facts without a current reading", async () => {
+  const p = loadPortal();
+  p.run("failed = true");
+  assert.deepEqual(info(p), ["Verbindung: keine (r)"]);
+
+  await online(p);
+  assert.deepEqual(info(p), [
+    "Verbindung: live (g)",
+    "Gerätezeit: stimmt (g)",
+    "Ladezustand: synchron (g)",
+    "Zuletzt voll: vor 2 Tagen (g)",
+    "Einstellungen: auf dem Gerät (g)",
+    "Gerät läuft seit: 1 Std 0 Min (ohne)",
+    "Fahrt: keine geplant (ohne)",
+  ]);
+
+  // A stale reading.
+  p.run("lastOk = Date.now() - 60000");
+  const rows = info(p);
+  assert.equal(rows[0], "Verbindung: weg seit 1 Min (r)");
+  assert.ok(rows[1].startsWith("Letzte Daten: "));
+  assert.equal(rows.length, 2);
+
+  p.el("reservePct").value = "25";
+  p.run('markDirty("reservePct")');
+  assert.ok(info(p).includes("Einstellungen: nicht gespeichert (r)"));
+});
+
+test("last full charge: only from a stored time and a valid clock", async () => {
+  const p = loadPortal();
+  await online(p, { lastSyncUnix: 0, synced: false, stale: true });
+  assert.ok(info(p).includes("Zuletzt voll: noch nicht erkannt (ohne)"));
+
+  p.run("tick()");
+  await online(p, { lastSyncUnix: 0, synced: true });
+  assert.ok(info(p).includes("Zuletzt voll: Zeitpunkt unbekannt (ohne)"));
+
+  p.run("tick()");
+  await online(p, { clockValid: false });
+  assert.ok(!info(p).some((r) => r.startsWith("Zuletzt voll")));
+  assert.ok(info(p).includes("Gerätezeit: nicht gestellt (r)"));
+});
+
+test("settings count as on the device only when every value matches", async () => {
+  const p = loadPortal();
+  await online(p);
+  assert.equal(p.run("settingsOnDevice()"), true);
+
+  p.el("reservePct").value = "25";
+  assert.equal(p.run("settingsOnDevice()"), false);
+  p.el("reservePct").value = "20";                    // typed back
+  assert.equal(p.run("settingsOnDevice()"), true);
+
+  p.el("manualDailyAh").value = "14";                    // own figure while the device uses automatic
+  assert.equal(p.run("settingsOnDevice()"), false);
+});
+
+test("steppers: comma, whole numbers, own daily figure down to automatic", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run('stepF("bpCutoffV", 1)');
+  assert.equal(p.el("bpCutoffV").value, "11,9");
+  p.run('stepF("reservePct", 1)');
+  assert.equal(p.el("reservePct").value, "25");
+  p.run('stepF("manualDailyAh", 1)');                  // from empty: the measured figure, rounded
+  assert.equal(p.el("manualDailyAh").value, "14");
+  p.el("manualDailyAh").value = "0,5";
+  p.run('stepF("manualDailyAh", -1)');
+  assert.equal(p.el("manualDailyAh").value, "");         // back to automatic
+  assert.equal(p.run("dirty.manualDailyAh"), true);
+});
+
+test("save dialog lists only what changed", async () => {
+  const p = loadPortal();
+  await online(p);
+  assert.equal(p.run("changes().length"), 0);
+  p.run('stepF("reservePct", 1)');
+  p.el("manualDailyAh").value = "";
+  p.el("sQon").checked = true;
+  assert.deepEqual(Array.from(p.run("changes()")), ["Nachtruhe: aus → an", "Reserve (%): 20 → 25"]);
+});
+
+test("log clear with critical entries: banner, then the Portal Wake verdict", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run('PIN = "1234"; act("clearlog")');
+  await p.respond("/api/action", { ok: true, wait: true });
+  assert.equal(p.el("banner").textContent, "Lösche Fehlerspeicher …");
+  const poll = async (over) => { p.run("tick()"); await online(p, over); };
+  await poll({ logClear: "waiting" });
+  assert.equal(p.el("banner").textContent, "Lösche Fehlerspeicher …");
+  await poll({ logClear: "failed" });
+  assert.equal(p.el("banner").textContent, "Löschen fehlgeschlagen");
+  await poll({ logClear: "failed" });
+  assert.equal(p.run("logClearWait"), "");
+});
+
+test("wipe: its own banner, then the restart notice", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run('PIN = "1234"; act("wipe")');
+  await p.respond("/api/action", { ok: true, wait: true });
+  assert.equal(p.el("banner").textContent, "Setze zurück …");
+  p.run("tick()");
+  await online(p, { logClear: "done" });
+  assert.match(p.el("banner").textContent, /Gerät startet neu/);
+});
+
+test("power: no polling while hidden or idle", async () => {
+  const p = loadPortal();
+  await online(p);
+  assert.equal(p.run("polling()"), true);
+
+  p.ctx.document.visibilityState = "hidden";
+  assert.equal(p.run("polling()"), false);
+  p.run("schedule()");
+  assert.equal(p.run("pollTimer"), null);
+
+  p.ctx.document.visibilityState = "visible";
+  p.run("paused = true; schedule()");
+  assert.equal(p.run("polling()"), false);
+  p.run("drawLive()");
+  assert.equal(p.el("liveT").textContent, "pausiert");
+  assert.ok(!p.ctx.document.body.classList.contains("off"));   // paused is not offline
+});
+
+test("a CSV export holds polling, shows itself in the button and reports the rows", async () => {
+  const p = loadPortal();
+  await online(p);
+  const btn = p.el("csvBtn");
+  btn.dataset = { csv: "/api/log.csv", file: "t4rry-log.csv" };
+  btn.textContent = "Fehlerspeicher als CSV";
+  p.ctx.btn = btn;
+  p.run("exportCsv(btn); lastOk = Date.now() - 60000; drawLive()");
+  assert.ok(btn.innerHTML.includes("Export läuft"));
+  assert.ok(p.ctx.document.body.classList.contains("exporting"));
+  assert.ok(!p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.run("polling()"), false);
+  await p.respond("/api/log.csv", "id,time\n1,a\n2,b\n");
+  assert.equal(p.el("banner").textContent, "Exportiert: 2 Einträge");
+  assert.equal(btn.textContent, "Fehlerspeicher als CSV");
+  assert.ok(!p.ctx.document.body.classList.contains("exporting"));
+  assert.equal(p.run("exportBusy"), false);
+});
+
+test("trip preview: the target comes from the device", async () => {
+  const p = loadPortal();
+  await online(p);
+  await p.respond("/api/target?days=3", { targetPercent: 100 });
+  assert.equal(p.el("prev").textContent, "Ladeziel: 100 %, reicht für 3 Tage plus Reserve");
+  p.run("bump(1)");
+  await p.respond("/api/target?days=4", { targetPercent: 76 });
+  assert.equal(p.el("prev").textContent, "Ladeziel: 76 %, reicht für 4 Tage plus Reserve");
+});
+
+test("offline greys the page out, a reading brings it back", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run("tick()");
+  await p.fail("/api/status");
+  p.run("lastOk = Date.now() - 60000; resumedAt = 0; drawLive()");
+  assert.ok(p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.el("liveT").textContent, "keine Verbindung");
+
+  p.run("tick()");
+  await online(p);
+  assert.equal(p.ctx.location.reloads, 1);
+});
+
+test("one lost poll changes nothing; overdue, pill and greying come together", async () => {
+  const p = loadPortal();
+  await online(p);
+  const pill = p.el("state").textContent;
+  p.run("tick()");
+  await p.fail("/api/status");
+  assert.ok(!p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.el("state").textContent, pill);
+
+  p.run("lastOk = Date.now() - 60000; resumedAt = 0; drawLive()");
+  assert.ok(p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.el("state").textContent, "Keine Verbindung");
+});
+
+test("a failed action: pill and greying at once, a reading clears both", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run("dirty.reservePct = true");   // keeps the page from reloading
+  p.run("post('/api/action', 'a=x')");
+  await p.fail("/api/action");
+  assert.ok(p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.el("state").textContent, "Keine Verbindung");
+
+  p.run("tick()");
+  await online(p);
+  assert.ok(!p.ctx.document.body.classList.contains("off"));
+  assert.notEqual(p.el("state").textContent, "Keine Verbindung");
+});
+
+test("reconnecting with an old reading: inert at once, no notice, no reload", async () => {
+  const p = loadPortal();
+  await online(p);
+  // The resumed poll has not answered yet.
+  p.run("lastOk = Date.now() - 60000; resumedAt = Date.now() - 3000; drawLive()");
+  const body = p.ctx.document.body.classList;
+  assert.ok(body.contains("stale"));
+  assert.ok(!body.contains("off"));
+  assert.equal(p.el("liveT").textContent, "verbinde …");
+  assert.equal(p.run("liveOn"), false);
+
+  p.run("resumedAt = Date.now(); drawLive()");
+  assert.ok(!body.contains("stale"));
+
+  p.run("tick()");
+  await online(p);
+  assert.ok(!body.contains("stale"));
+  assert.equal(p.run("liveOn"), true);
+  assert.equal(p.ctx.location.reloads, 0);
+});
+
+test("a reconnect keeps unsaved edits instead of reloading", async () => {
+  const p = loadPortal();
+  await online(p);
+  p.run("dirty.reservePct = true");
+  p.run("tick()");
+  await p.fail("/api/status");
+  p.run("lastOk = Date.now() - 60000; resumedAt = 0; drawLive()");
+  assert.ok(p.ctx.document.body.classList.contains("off"));
+
+  p.run("tick()");
+  await online(p);
+  assert.equal(p.ctx.location.reloads, 0);
+  assert.ok(!p.ctx.document.body.classList.contains("off"));
+  assert.equal(p.el("banner").textContent, "Wieder verbunden");
+});
+
+test("the status popover lists the ignition, only when it is sensed", async () => {
+  const p = loadPortal();
+  await online(p, { ignitionOn: true });
+  p.run("infoOpen = true; drawInfo()");
+  assert.match(p.el("info").innerHTML, /<span>Zündung<\/span><b>an<\/b>/);
+
+  p.run("tick()");
+  await online(p, { ignitionOn: false });
+  p.run("drawInfo()");
+  assert.match(p.el("info").innerHTML, /<span>Zündung<\/span><b>aus<\/b>/);
+
+  p.run("tick()");
+  await online(p, { ignitionOn: null });
+  p.run("drawInfo()");
+  assert.doesNotMatch(p.el("info").innerHTML, /Zündung/);
+  assert.equal(p.el("liveT").textContent, "live");
+});
+
+test("facts sit below the verdicts, without a dot", async () => {
+  const p = loadPortal();
+  await online(p, { ignitionOn: true });
+  p.run("infoOpen = true; drawInfo()");
+  const html = p.el("info").innerHTML;
+  assert.ok(html.indexOf("Gerätezeit") < html.indexOf("Zündung"));
+  assert.ok(html.indexOf("Ladezustand") < html.indexOf("Gerät läuft seit"));
+  assert.match(html, /<div class="ir n"><span>Zündung<\/span>/);
+  assert.match(html, /<div class="ir"><i class="g"><\/i><span>Verbindung<\/span>/);
+});
+
+test("clock: set without a banner, a failure shows one", async () => {
+  for (const ok of [true, false]) {
+    const p = loadPortal();
+    p.el("banner").hidden = true;
+    await online(p, { clockValid: false });
+    await p.respond("/api/time", ok ? { ok: true } : { ok: false, error: "busy" });
+    assert.equal(p.el("banner").hidden, ok);
+    if (!ok) assert.match(p.el("banner").textContent, /^Uhr stellen fehlgeschlagen/);
+  }
+});
+
+test("offline waits for the logo intro", async () => {
+  const p = loadPortal();
+  const body = p.ctx.document.body.classList;
+  await p.respond("/api/status", status());
+  p.el("head").classList.add("intro");
+  p.run('post("/api/action", "")');
+  await p.fail("/api/action");
+  assert.ok(!body.contains("off") && !body.contains("stale"));
+  p.el("head").classList.remove("intro");
+  p.run("introDone()");
+  assert.ok(body.contains("off"));
+});
+
+test("a banner waits for the logo intro", () => {
+  const p = loadPortal();
+  p.el("banner").hidden = true;
+  p.el("head").classList.add("intro");
+  p.run('banner(true, "A"); banner(true, "B")');
+  assert.equal(p.el("banner").hidden, true);
+  p.el("head").classList.remove("intro");
+  p.run("introDone()");
+  assert.equal(p.el("banner").hidden, false);
+  assert.equal(p.el("banner").textContent, "B");
+});
+
+test("a banner moves the page only while the header is in view", () => {
+  const p = loadPortal();
+  const room = () => p.run('document.body.style["--room"]');
+  p.el("head").offsetHeight = 94;
+  p.el("toasts").offsetHeight = 48;
+  p.run("scrollY = 400; makeRoom()");
+  assert.equal(room(), undefined);
+  assert.equal(p.run("scrollY"), 400);
+
+  p.run("scrollY = 0; makeRoom()");
+  assert.equal(room(), "64px");
+  assert.equal(p.run("scrollY"), 0);
+
+  p.el("toasts").offsetHeight = 0;
+  p.run("scrollY = 400; makeRoom()");
+  assert.equal(room(), "0px");
+  assert.equal(p.run("scrollY"), 336);
+});
+
+test("connector readings: shown when present, asked rarely while empty", async () => {
+  const p = loadPortal();
+  const asked = () => p.requests.filter((r) => r.url === "/api/readings").length;
+  await online(p);
+  await p.respond("/api/readings", []);
+  assert.equal(p.el("readCard").hidden, true);
+  p.run("tick()");
+  await online(p);
+  assert.equal(asked(), 0);
+
+  p.run("readsAt = 0; tick()");
+  await online(p);
+  await p.respond("/api/readings", [
+    { port: "vedirect1", key: "PPV", label: "Solar", value: 87, decimals: 0, unit: "W", text: null },
+    { port: "vedirect1", key: "CS", label: "Zustand", value: 3, decimals: 0, unit: "", text: "Bulk" },
+  ]);
+  assert.equal(p.el("readCard").hidden, false);
+  assert.match(p.el("reads").innerHTML, /Solar<\/small><b>87 W<.*Zustand<\/small><b>Bulk</);
+  p.run("tick()");
+  await online(p);
+  assert.equal(asked(), 1);
+});

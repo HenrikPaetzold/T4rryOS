@@ -1,0 +1,2 @@
+# Batch files need CRLF, or cmd.exe loses its goto labels.
+*.cmd text eol=crlf

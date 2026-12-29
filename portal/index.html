@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f2f4f4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1716" media="(prefers-color-scheme: dark)">
+  <title>{{title}}</title>
+  <meta name="generator" content="T4rryOS">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="icon" href="icon-tab.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="{{name}}">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/status.css">
+  <link rel="stylesheet" href="css/controls.css">
+  <link rel="stylesheet" href="css/live.css">
+  <link rel="stylesheet" href="css/logo-times.css">
+  <link rel="stylesheet" href="css/logo.css">
+</head>
+<body class="ld">
+<div class="wrap">
+
+  <div class="head" id="head">
+    <div class="top">
+      <h1 class="name"><img src="logo.svg" alt="{{name}}"><span>{{subtitle}}</span></h1>
+      <span class="live" id="live" role="button" tabindex="0" onclick="toggleInfo(event)">
+        <i></i><span id="liveT" data-t="live.connecting"></span>
+      </span>
+      <div class="pop" id="info" hidden></div>
+    </div>
+  </div>
+  <template id="intro">
+    <div class="stage" aria-hidden="true">
+      <div class="veil">
+        <div class="sheet">
+          <i></i>
+          <div class="name"><img src="logo-draw.html" alt=""><span>{{subtitle}}</span></div>
+        </div>
+      </div>
+    </div>
+  </template>
+  <script src="js/intro.js"></script>
+
+  <div class="sbar"></div>
+  <div class="toasts" id="toasts">
+    <div class="offline" role="status" data-th="live.offlineToast"></div>
+    <div class="banner" id="banner" hidden></div>
+  </div>
+
+  <div class="card">
+    <div class="soc">
+      <b id="soc" class="sk">--</b><span>%</span>
+      <span class="badge" id="sync"></span>
+    </div>
+    <p class="days sk" id="days"><span>--</span><small id="src"></small></p>
+    <div class="bar"><i id="bar" style="width:0"></i></div>
+    <div class="row">
+      <div><small data-t="battery.voltage"></small><b id="volt" class="sk">-- V</b></div>
+      <div><small id="ampL" data-t="battery.current"></small><b id="amp" class="sk">-- A</b></div>
+      <div><small data-t="battery.temperature"></small><b id="temp" class="sk">-- °C</b></div>
+    </div>
+    <div class="pill" id="state" data-t="pill.connecting"></div>
+  </div>
+
+  <div class="note bad" id="nCrit" hidden></div>
+  <div class="note bad" id="nFw" hidden><span data-t="notice.firmware"></span>
+    <button class="wide gap" type="button" onclick="act('ackfw')" data-t="notice.acknowledge"></button></div>
+  <div class="note warn" id="nByp" hidden data-t="notice.bypass"></div>
+  <div class="note warn" id="nBp" hidden></div>
+  <div class="note warn" id="nImp" hidden data-t="notice.implausible"></div>
+  <div class="note warn" id="nEst" hidden data-t="notice.estimated"></div>
+
+  <div class="card" id="readCard" hidden>
+    <strong data-t="readings.title"></strong>
+    <div class="row" id="reads"></div>
+  </div>
+
+  <div class="card">
+    <strong id="tTitle" data-t="trip.next"></strong>
+    <div id="tRun" hidden>
+      <p class="left" id="tLeft">–</p>
+      <p class="hint" id="tEnd"></p>
+    </div>
+    <div class="step">
+      <button onclick="bump(-1)">−</button>
+      <span id="dLbl">–</span>
+      <button onclick="bump(1)">+</button>
+    </div>
+    <p class="hint" id="prev"></p>
+    <button class="p wide" id="tSave" onclick="saveTrip()" data-t="trip.start"></button>
+    <button class="wide gap" id="tStop" hidden onclick="endTrip()" data-t="trip.stop"></button>
+    <p class="hint" id="active"></p>
+  </div>
+
+  <div class="card btns">
+    <strong data-t="full.title"></strong>
+    <button onclick="act('full')" data-t="full.button"></button>
+    <p class="hint" data-t="full.hint"></p>
+  </div>
+
+  <details class="card" id="setCard">
+    <summary data-t="settings.title"></summary>
+    <div class="acc">
+      <div id="pinBox">
+        <label id="pinLbl" data-t="settings.pin"></label>
+        <input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+        <div id="pinRep" hidden>
+          <label data-t="settings.pinRepeat"></label>
+          <input id="pinIn2" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+        </div>
+        <button class="p wide gap" id="pinBtn" onclick="pinGo()" data-t="settings.unlock"></button>
+      </div>
+
+      <div id="setBody" hidden>
+        <label class="chk head"><span data-t="settings.quiet"></span> <input type="checkbox" id="sQon"></label>
+        <p class="hint" data-t="settings.quietHint"></p>
+        <div id="quietBox" hidden>
+          <label data-t="settings.quietFrom"></label>
+          <div class="num" data-hour="sQf"></div>
+          <label data-t="settings.quietTo"></label>
+          <div class="num" data-hour="sQt"></div>
+        </div>
+
+        <details class="sub">
+          <summary data-t="settings.clock"></summary>
+          <div class="acc">
+            <p class="hint" data-th="settings.clockNow"></p>
+            <button class="wide gap" onclick="setClock()" data-t="settings.setClock"></button>
+          </div>
+        </details>
+
+        <details class="sub">
+          <summary data-t="settings.pinChange"></summary>
+          <div class="acc">
+            <label data-t="settings.pinNew"></label>
+            <input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off">
+            <button class="wide gap" onclick="pinChange()" data-t="settings.pinChange"></button>
+          </div>
+        </details>
+
+        <details class="sub">
+          <summary data-t="settings.wifi"></summary>
+          <div class="acc">
+            <label data-t="settings.wifiNew"></label>
+            <input id="wifiNew" type="password" autocomplete="new-password">
+            <button class="wide gap" onclick="wifiChange()" data-t="settings.wifiChange"></button>
+            <button class="wide gap"
+              onclick="if(confirm(T.settings.confirmWifiDefault))wifiDefault()" data-t="settings.wifiDefault"></button>
+            <p class="hint" data-t="settings.wifiHint"></p>
+          </div>
+        </details>
+
+        <details class="sub">
+          <summary data-t="settings.battery"></summary>
+          <div class="acc">
+            <p class="hint" data-th="settings.capacity"></p>
+            <label data-t="settings.reservePct"></label>
+            <div class="num" data-set="reservePct"></div>
+
+            <label data-t="settings.storagePct"></label>
+            <div class="num" data-set="storagePct"></div>
+
+          </div>
+        </details>
+
+        <details class="sub danger" id="svc" ontoggle="svcLock()">
+          <summary data-t="settings.service"></summary>
+          <div class="acc">
+            <p class="hint" data-t="settings.serviceHint"></p>
+            <div id="svcPinBox">
+              <div data-pin="svcPin"></div>
+              <button class="p wide gap" onclick="svcUnlock()" data-t="settings.unlock"></button>
+            </div>
+            <div id="svcBody" hidden>
+              <label data-t="settings.manualDailyAh"></label>
+              <div class="num" data-set="manualDailyAh"></div>
+              <p class="hint" data-t="settings.dailyHint"></p>
+              <p class="hint" id="sManReplaced" data-t="settings.dailyReplaced" hidden></p>
+
+              <label data-t="settings.bpCutoffV"></label>
+              <div class="num" data-set="bpCutoffV"></div>
+
+              <div class="grp">
+                <button class="wide"
+                  onclick="if(confirm(T.settings.confirmSync))act('sync')" data-t="settings.sync"></button>
+                <p class="hint" data-th="settings.syncHint"></p>
+              </div>
+
+              <div class="grp" data-ask="forget" data-label="settings.forget" data-hint="settings.forgetHint"></div>
+
+              <div class="grp" data-ask="wipe" data-label="settings.wipe" data-hint="settings.wipeHint"></div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </details>
+
+  <details class="card" id="logCard">
+    <summary data-t="log.title"></summary>
+    <div class="acc">
+      <div class="seg" id="logTabs">
+        <button type="button" class="on" data-g="" data-t="log.all"></button>
+        <button type="button" data-g="battery" data-t="log.battery"></button>
+        <button type="button" data-g="hardware" data-t="log.hardware"></button>
+        <button type="button" data-g="firmware" data-t="log.firmware"></button>
+      </div>
+      <table id="log"></table>
+      <button class="wide csv" type="button" data-csv="/api/log.csv" data-file="t4rry-log.csv"
+              data-t="log.csv"></button>
+      <button class="wide csv" type="button" data-csv="/api/diag.csv" data-file="t4rry-diag.csv"
+              data-t="log.diagCsv"></button>
+      <div class="gap" data-ask="clearlog" data-label="settings.clearLog" data-do="settings.delete"></div>
+    </div>
+  </details>
+
+  <div class="savebar" id="saveBar" hidden>
+    <button onclick="discardSet()" data-t="settings.discard"></button>
+    <button class="p" onclick="saveSet()" data-t="settings.save"></button>
+  </div>
+
+</div>
+<script src="js/texts.js"></script>
+<script src="js/spec.js"></script>
+<script src="js/core.js"></script>
+<script src="js/banner.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/trip.js"></script>
+<script src="js/readings.js"></script>
+<script src="js/status.js"></script>
+<script src="js/live.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/accordion.js"></script>
+<script src="js/power.js"></script>
+</body>
+</html>

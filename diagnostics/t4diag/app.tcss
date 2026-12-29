@@ -1,0 +1,125 @@
+Screen {
+    background: #0b1210;
+    color: #cfe8e0;
+}
+
+#topbar {
+    height: 1;
+    background: #0f1a17;
+    padding: 0 1;
+}
+#logo { width: 1fr; }
+#conn { width: auto; content-align: right middle; }
+
+TabbedContent { height: 1fr; }
+Tabs { background: #0f1a17; }
+Tab { color: #5d7a72; }
+Tab.-active { color: #7fffd4; text-style: bold; background: #16302a; }
+Tabs:focus Tab.-active { background: #1f3a33; color: #e1fff5; }
+* {
+    scrollbar-background: #0e1714;
+    scrollbar-background-hover: #12221e;
+    scrollbar-color: #1f3a33;
+    scrollbar-color-hover: #2dd4aa;
+    scrollbar-color-active: #7fffd4;
+    scrollbar-size-vertical: 1;
+}
+Underline > .underline--bar { color: #2dd4aa; background: #16302a; }
+
+.panel {
+    border: round #1f3a33;
+    background: #0e1714;
+    padding: 0 1;
+}
+.panel:focus { border: round #2dd4aa; }
+
+#grid {
+    grid-size: 3 2;
+    grid-columns: 1fr 1fr 1fr;
+    grid-rows: auto 1fr;
+    grid-gutter: 0 1;
+    padding: 0 1;
+    height: 1fr;
+}
+#battery, #charge, #verdicts { height: auto; min-height: 12; }
+#trends { height: 1fr; }
+#trends Sparkline { height: 3; margin: 0 0 1 0; }
+#spark-i > .sparkline--max-color { color: #7fffd4; }
+#spark-i > .sparkline--min-color { color: #0f5f50; }
+#spark-v > .sparkline--max-color { color: #ffb347; }
+#spark-v > .sparkline--min-color { color: #5a3a10; }
+.spark-label { color: #5d7a72; }
+#events { column-span: 1; height: 1fr; }
+#trip { height: 1fr; }
+
+DataTable {
+    background: #0e1714;
+    height: 1fr;
+    border: round #1f3a33;
+}
+DataTable > .datatable--header { background: #12221e; color: #7fffd4; text-style: bold; }
+DataTable > .datatable--cursor { background: #16302a; color: #e1fff5; }
+DataTable > .datatable--even-row { background: #0c1513; }
+
+.buttons, .row { height: auto; padding: 0 1; }
+.row Input { width: 1fr; }
+.row Select { width: 30; }
+.field { width: 1fr; height: auto; }
+.field Label { color: #5d7a72; padding: 0 1; }
+.row .field Input { width: 100%; }
+#settings-row > Button { margin-top: 1; }
+Button {
+    background: #12221e;
+    color: #cfe8e0;
+    border: tall #1f3a33;
+    min-width: 12;
+    margin: 0 1 0 0;
+}
+Button:hover { background: #16302a; border: tall #2dd4aa; }
+Button:focus { text-style: bold; border: tall #7fffd4; }
+Button.-primary { background: #0f5f50; color: #e1fff5; }
+Button.-error { background: #4a1713; color: #ffd6d3; border: tall #7a2a24; }
+
+Input {
+    background: #0e1714;
+    border: tall #1f3a33;
+    color: #e1fff5;
+}
+Input:focus { border: tall #2dd4aa; }
+Select > SelectCurrent { background: #0e1714; border: tall #1f3a33; }
+
+.section {
+    color: #7fffd4;
+    text-style: bold;
+    margin: 1 1 0 1;
+}
+.hint { color: #5d7a72; padding: 0 1; height: auto; }
+.switch-label { padding: 1 1 0 2; color: #5d7a72; }
+
+#fw-left { width: 78; }
+#fw-device { height: auto; min-height: 10; }
+#fw-log { height: 1fr; }
+#term { height: 1fr; border: round #1f3a33; background: #070d0b; }
+
+Splash { background: #050908; align: center middle; }
+#splash { width: auto; height: auto; padding: 1 4; }
+#splash-banner { width: auto; margin: 0 0 1 0; }
+#splash-log { width: auto; min-width: 70; height: auto; }
+#splash-hint { margin: 1 0 0 0; height: 1; }
+
+ModalScreen { align: center middle; background: #050908 70%; }
+.dialog {
+    width: 84;
+    height: auto;
+    border: round #2dd4aa;
+    background: #0e1714;
+    padding: 1 2;
+}
+.dialog.danger { border: round #ff5f56; }
+.dialog-title { color: #7fffd4; text-style: bold; margin: 0 0 1 0; }
+.dialog.danger .dialog-title { color: #ff5f56; }
+.dialog-body { color: #cfe8e0; margin: 0 0 1 0; }
+.dialog-buttons { height: auto; margin: 1 0 0 0; }
+.dialog Input { margin: 0 0 1 0; }
+
+Footer { background: #0f1a17; }

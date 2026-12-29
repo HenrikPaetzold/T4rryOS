@@ -1,0 +1,62 @@
+(version 1)
+
+# Shunt sense
+(rule shunt_skew
+	(condition "A.NetName == '/SHUNT+' || A.NetName == '/SHUNT-'")
+	(constraint skew (max 1mm)))
+(rule vin_skew
+	(condition "A.NetName == '/VIN+' || A.NetName == '/VIN-'")
+	(constraint skew (max 1mm)))
+(rule shunt_length
+	(condition "A.NetName == '/SHUNT+' || A.NetName == '/SHUNT-' || A.NetName == '/VIN+' || A.NetName == '/VIN-'")
+	(constraint length (max 20mm))
+	(constraint via_count (max 1)))
+
+# Switching node
+(rule buck_sw_short
+	(condition "A.NetName == '/BUCK_SW'")
+	(constraint length (max 12mm))
+	(constraint via_count (max 0)))
+(rule buck_sw_to_analog
+	(condition "A.NetName == '/BUCK_SW' && B.hasNetclass('Analog')")
+	(constraint clearance (min 5mm)))
+(rule buzzer_to_analog
+	(condition "A.NetName == '/BUZZER_DRV' && B.hasNetclass('Analog')")
+	(constraint clearance (min 1mm)))
+
+# Clock crystal
+(rule crystal_short
+	(condition "A.NetName == '/OSCI' || A.NetName == '/OSCO'")
+	(constraint length (max 6mm))
+	(constraint via_count (max 0)))
+
+(rule supply_width
+	(condition "A.Type == 'Track' && A.hasNetclass('Power') && A.NetName != 'GND'")
+	(constraint track_width (min 0.4mm)))
+
+# IO1-IO4: 0.5 A
+(rule io_width
+	(condition "A.Type == 'Track' && A.hasNetclass('IO')")
+	(constraint track_width (min 0.4mm)))
+(rule io_to_analog
+	(condition "A.hasNetclass('IO') && B.hasNetclass('Analog')")
+	(constraint clearance (min 2mm)))
+
+(rule can_pair
+	(condition "A.NetName == '/CANH' || A.NetName == '/CANL'")
+	(constraint length (max 30mm))
+	(constraint skew (max 10mm)))
+(rule can_crystal_short
+	(condition "A.NetName == '/CAN_OSC1' || A.NetName == '/CAN_OSC2'")
+	(constraint length (max 15mm))
+	(constraint via_count (max 0)))
+
+# The bridges of the Pico's pin headers run there.
+(rule pico_no_parts
+	(condition "A.Type == 'Footprint' && A.Reference != 'PICO1' && A.intersectsArea('pico_no_parts')")
+	(constraint disallow footprint))
+
+# Through-hole pads reach the ground plane on other layers.
+(rule one_spoke
+	(condition "A.Pad_Type == 'Through-hole' || A.memberOfFootprint('C3') || A.memberOfFootprint('R36')")
+	(constraint min_resolved_spokes 1))

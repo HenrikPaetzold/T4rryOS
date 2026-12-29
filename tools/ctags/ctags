@@ -1,0 +1,3 @@
+#!/bin/sh
+# Replaces Arduino's ctags: the .ino needs no generated prototypes.
+exit 0
