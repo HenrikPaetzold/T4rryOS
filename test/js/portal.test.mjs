@@ -419,3 +419,279 @@ test("connector readings: shown when present, asked rarely while empty", async (
   await online(p);
   assert.equal(asked(), 1);
 });
+
+const shown = (p) => p.el("notices").innerHTML;
+const buttons = (p) => [...shown(p).matchAll(/onclick="([^"]+)">([^<]+)</g)].map((m) => ({ tap: m[1], text: m[2] }));
+const tap = (p, text) => p.run(buttons(p).find((b) => b.text === text).tap);
+
+test("a trip about to end: OK answers, + 1 Tag moves the end", async () => {
+  const p = loadPortal();
+  const noon = new Date(2026, 5, 10, 12).getTime() / 1000, end = noon + 20 * 3600;
+  const soon = { unixTime: noon, tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, notices: "tripSoon" };
+  await online(p, { ...soon, notices: "" });
+  assert.equal(shown(p), "");
+
+  p.run("tick()");
+  await online(p, soon);
+  assert.match(shown(p), /<strong>Morgen endet die Fahrt</);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "+ 1 Tag"]);
+  assert.equal(p.el("days").firstChild.textContent, "reicht noch ~2 Tage");
+
+  tap(p, "OK");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=tripSoon");
+  await p.respond("/api/notice", { ok: true });
+  p.elapse(400);
+  await online(p, { ...soon, tripDays: 1, notices: "" });
+  assert.equal(shown(p), "");
+
+  p.run("tick()");
+  await online(p, { ...soon, unixTime: end - 3600 });
+  assert.match(shown(p), /<strong>Heute endet die Fahrt</);
+  tap(p, "+ 1 Tag");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + (end + 86400));
+});
+
+test("a trip that is over: Neue Fahrt answers too, then leads to the empty trip card", async () => {
+  const p = loadPortal();
+  const now = Math.floor(Date.now() / 1000);
+  const over = { tripDays: 3, tripEndUnix: now - 3 * 86400, notices: "tripOver" };
+  p.ctx.confirm = () => { throw new Error("asked"); };
+  await online(p, over);
+  assert.match(shown(p), /<strong>Die Fahrt ist vorbei<.*abstellen oder gleich weiterfahren/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Einlagern", "Neue Fahrt"]);
+  assert.doesNotMatch(shown(p), /Einlagerungsmodus/);     // the choice first
+
+  tap(p, "Neue Fahrt");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=tripOver");
+  await p.respond("/api/notice", { ok: true });
+  assert.ok(!p.el("tripCard").scrolledTo);
+  p.elapse(400);
+  await online(p, { notices: "" });
+  assert.doesNotMatch(shown(p), /vorbei/);
+  assert.equal(p.el("tTitle").textContent, "Neue Fahrt planen");
+  assert.equal(p.el("tSave").textContent, "Fahrt starten");
+  assert.ok(p.el("tripCard").scrolledTo);
+
+  // Einlagern stays where it is; a refusal keeps the notice.
+  const r = loadPortal();
+  await online(r, over);
+  tap(r, "Einlagern");
+  await r.respond("/api/notice", { ok: false, error: "busy" }, false);
+  assert.match(shown(r), /Die Fahrt ist vorbei/);
+  assert.ok(!r.el("tripCard").scrolledTo);
+});
+
+test("notices: several at once, an unknown one is left out, a poll does not redraw", async () => {
+  const p = loadPortal();
+  const s = { tripDays: 3, tripEndUnix: 1, notices: "tripSoon,later,tripOver" };
+  await online(p, s);
+  assert.equal(shown(p).match(/note ask/g).length, 2);
+  p.el("notices").innerHTML = "kept";
+  p.run("tick()");
+  await online(p, s);
+  assert.equal(shown(p), "kept");
+});
+
+test("+ 1 Tag updates the whole page: trip first, then the charge target", async () => {
+  const p = loadPortal();
+  const now = Math.floor(Date.now() / 1000), end = now + 20 * 3600;
+  await online(p, { tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, notices: "tripSoon", targetPercent: 55 });
+  tap(p, "+ 1 Tag");
+  await p.respond("/api/trip", { ok: true });
+  assert.ok(!p.requests.some((r) => r.url === "/api/status"));   // too early: still the old trip
+
+  const longer = { tripDays: 2, tripEndUnix: end + 86400, tripDaysLeft: 2, notices: "" };
+  p.elapse(400);
+  await online(p, { ...longer, targetPercent: 55 });
+  assert.equal(shown(p), "");
+  assert.match(p.el("tLeft").textContent, /^noch 1 Tag /);
+  assert.ok(p.requests.some((r) => r.url === "/api/target?days=2"));
+
+  p.elapse(1200);
+  await online(p, { ...longer, targetPercent: 60 });
+  assert.equal(p.el("active").textContent, "Gerade eingestellt: Ladeziel 60 %");
+});
+
+test("after a trip the notice goes by the state of charge", async () => {
+  const p = loadPortal();
+  const say = (over) => {
+    p.ctx.given = status({ notices: "tripOver", ...over });
+    return p.run("parkingText(given).join(' ')");
+  };
+  for (const soc of [40, 55, 70]) assert.match(say({ socPercent: soc }), /4 Wochen.*Hauptschalter.*T4rry Life Support/);
+  assert.match(say({ socPercent: 39.9 }), /zu niedrig.*Motor oder Landstrom/);
+  assert.match(say({ socPercent: 88 }), /zu hoch.*noch etwa 2 Tage, höchstens 3 Tage\./);
+  assert.match(say({ socPercent: 100 }), /noch etwa 3 Tage, höchstens 4 Tage\./);
+  assert.match(say({ socPercent: 71, dailyAh: 30 }), /noch etwa 12 Stunden, höchstens 1 Tag\./);
+  assert.match(say({ socPercent: 71, dailyAh: 16 }), /noch höchstens 1 Tag\./);
+  // The range follows the storage target, the floor stays.
+  assert.match(say({ socPercent: 38, storagePct: 40 }), /4 Wochen/);
+  assert.match(say({ socPercent: 34, storagePct: 40 }), /zu niedrig/);
+  // No number without a trusted counter and measured use.
+  for (const over of [{ stale: true }, { synced: false }, { implausible: true }, { dailySource: "fallback" },
+                      { dailySource: "manual" }, { dailyAh: 0 }]) {
+    assert.match(say({ socPercent: 88, ...over }), /zu hoch.*Kühlbox\. Morgen/);
+  }
+  const blind = { socUnknown: true, synced: false, stale: true };
+  assert.match(say({ ...blind, busV: 13.04 }), /zu niedrig/);
+  assert.match(say({ ...blind, busV: 13.05 }), /4 Wochen/);
+  assert.match(say({ ...blind, busV: 13.9, currentA: 20 }), /nicht bekannt/);
+  assert.match(say({ socValid: false, busV: null, currentA: null }), /nicht bekannt/);
+});
+
+test("running the loads for the time given never leaves the charge too low", async () => {
+  const p = loadPortal();
+  const days = (x) => { const [, n, u] = x.match(/(\d+) (Tag|Stunde)/); return u === "Tag" ? +n : n / 24; };
+  for (let soc = 71; soc <= 100; soc++) for (const storagePct of [40, 55, 80]) for (const dailyAh of [3, 14.2, 40, 90]) {
+    if (soc <= storagePct + 15) continue;
+    p.ctx.given = status({ socPercent: soc, storagePct, dailyAh });
+    const said = p.run("parkingText(given)[1]").match(/noch (?:etwa|höchstens) (.*?)(?:, höchstens (.*?))?\./);
+    const last = said[2] || said[1];
+    assert.ok(soc - days(last) * dailyAh >= Math.max(35, storagePct - 15) - 1e-6, [soc, storagePct, dailyAh, last].join());
+  }
+});
+
+test("a trip ended by hand: the question and the notice", async () => {
+  const p = loadPortal();
+  const asked = [];
+  p.ctx.confirm = (q) => { asked.push(q); return true; };
+  const trip = { tripDays: 3, tripEndUnix: Math.floor(Date.now() / 1000) + 2 * 86400, tripDaysLeft: 2 };
+  await online(p, trip);
+  p.run("endTrip()");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "days=0");
+  await p.respond("/api/trip", { ok: true });
+  p.elapse(400);
+  await online(p, { notices: "tripEnded", tripEndUnix: 1 });
+  assert.match(shown(p), /<strong>Die Fahrt ist beendet</);
+  assert.equal(p.el("tTitle").textContent, "Neue Fahrt planen");
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Einlagern", "Neue Fahrt"]);
+
+  // Not synced it charges to 100 %, so no word of the storage target.
+  p.run("tick()");
+  await online(p, { ...trip, synced: false, notices: "tripSoon" });
+  assert.doesNotMatch(shown(p), /Ladeziel/);
+  p.run("endTrip()");
+  assert.match(asked[0], /Ladeziel/);
+  assert.equal(asked[1], "Fahrt jetzt beenden?");
+
+  // The same while the firmware does not cap.
+  p.run("tick()");
+  await online(p, { ...trip, capping: false, notices: "tripSoon" });
+  assert.doesNotMatch(shown(p), /Ladeziel/);
+  p.run("endTrip()");
+  assert.equal(asked[2], "Fahrt jetzt beenden?");
+});
+
+test("without a trip no second notice asks for a full charge", async () => {
+  const p = loadPortal();
+  const blind = { socUnknown: true, synced: false, stale: true };
+  for (const notices of ["tripOver", "poweredOn", ""]) {
+    await online(p, { ...blind, notices });
+    assert.equal(p.el("nEst").hidden, true);
+    p.run("tick()");
+  }
+  await online(p, { ...blind, tripDays: 3, tripEndUnix: Math.floor(Date.now() / 1000) + 86400 });
+  assert.equal(p.el("nEst").hidden, false);
+});
+
+test("without a trip: the card stays, by the state of charge and what charges", async () => {
+  const p = loadPortal();
+  const say = async (over) => {
+    p.run("tick()");
+    await online(p, over);
+    return shown(p).replace(/<\/?(b|i|span)>/g, "");
+  };
+  let html = await say({ targetPercent: 55 });
+  assert.match(html, /<strong>Einlagerungsmodus<.*nur bis 55\s%.*4 Wochen/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Neue Fahrt", "OK"]);
+  tap(p, "Neue Fahrt");
+  assert.ok(p.el("tripCard").scrolledTo);
+  assert.ok(!p.requests.some((r) => r.url === "/api/notice"));
+
+  // Not capped, for whatever reason.
+  assert.match(await say({ targetPercent: 100 }), /lädt der Motor die Batterie bis 100\s%/);
+
+  const low = { socPercent: 31, targetPercent: 55 };
+  html = await say(low);
+  assert.match(html, /zu niedrig.*erst mit Motor oder Landstrom laden/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Neue Fahrt"]);
+  html = await say({ ...low, currentA: 15.2, chargeSource: "shore", chargeLeftMin: 95 });
+  assert.match(html, /zu niedrig.*<p class="now">Landstrom \+15\sA noch etwa 1 Std 35 Min<\/p>/);
+  assert.doesNotMatch(html, /erst mit Motor/);
+  assert.match(await say({ ...low, currentA: 25, chargeSource: "engine", chargeLeftMin: 57 }), /"now">Motor \+25\sA noch etwa 1 Stunde</);
+  assert.match(await say({ ...low, currentA: 9, chargeSource: "unknown", chargeLeftMin: 118 }), /"now">Ladegerät \+9\sA noch etwa 2 Stunden</);
+  assert.match(await say({ ...low, currentA: 9, chargeSource: "solar", chargeLeftMin: 1 }), /"now">Ladegerät \+9\sA noch etwa 5 Min</);
+
+  const shore = { currentA: 12, chargeSource: "shore", targetPercent: 55 };
+  assert.match(await say({ ...shore, socPercent: 60 }), /4 Wochen.*Vor dem Ausschalten Landstrom abstecken.*"now">Landstrom \+12\sA</);
+  html = await say({ ...shore, socPercent: 88 });
+  assert.match(html, /zu hoch.*Landstrom abstecken und Verbraucher/);
+  assert.doesNotMatch(html, /Kühlbox/);
+
+  // Gone only with a trip.
+  assert.equal(await say({ tripDays: 3, tripEndUnix: Math.floor(Date.now() / 1000) + 86400 }), "");
+});
+
+test("OK on the card saves the charge, then says so", async () => {
+  const p = loadPortal();
+  await online(p, { targetPercent: 55 });
+  tap(p, "OK");
+  assert.equal(p.requests.find((r) => r.url === "/api/action").opts.body, "do=save");
+  assert.doesNotMatch(shown(p), /gespeichert/);
+  await p.respond("/api/action", { ok: false, error: "busy" }, false);
+  assert.doesNotMatch(shown(p), /gespeichert/);
+  tap(p, "OK");
+  await p.respond("/api/action", { ok: true });
+  assert.match(shown(p), /Ladestand gespeichert/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Neue Fahrt"]);
+  // Another state of charge starts over.
+  for (const socPercent of [88, 55]) {
+    p.run("tick()");
+    await online(p, { targetPercent: 55, socPercent });
+  }
+  assert.doesNotMatch(shown(p), /gespeichert/);
+});
+
+test("back on: how long it was off, the full charge, the trip", async () => {
+  const p = loadPortal();
+  const est = { synced: true, stale: true, targetPercent: 100, notices: "poweredOn" };
+  await online(p, { ...est, offDays: 43 });
+  assert.match(shown(p), /<strong>Willkommen zurück<.*43 Tage abgeschaltet\. Beim Fahren lädt.*einmal voll.*Wie lange fährst du/);
+  assert.doesNotMatch(shown(p), /Einlagerungsmodus/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["Fahrt planen", "Weiter einlagern"]);
+  tap(p, "Fahrt planen");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=poweredOn");
+  await p.respond("/api/notice", { ok: true });
+  p.elapse(400);
+  await online(p, { ...est, notices: "" });
+  assert.ok(p.el("tripCard").scrolledTo);
+  assert.match(shown(p), /Einlagerungsmodus/);
+
+  p.run("tick()");
+  await online(p, { ...est, stale: false });
+  assert.doesNotMatch(shown(p), /abgeschaltet|einmal voll/);
+});
+
+test("shore power to unplug: a notice above the card", async () => {
+  const p = loadPortal();
+  await online(p, { socPercent: 56, targetPercent: 55, currentA: 12, chargeSource: "shore", notices: "unplugShore" });
+  assert.match(shown(p), /<strong>Landstrom abstecken<.*<strong>Einlagerungsmodus</);
+  tap(p, "OK");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=unplugShore");
+});
+
+test("target reached reads differently without a trip", async () => {
+  const p = loadPortal();
+  const at = { blockReason: "storage", targetPercent: 55 };
+  await online(p, at);
+  assert.equal(p.el("state").textContent, "Batterie wird geschont, Laden pausiert");
+  // Shore power charges past every block, but a harmful temperature stays in front.
+  for (const [blockReason, text] of [["storage", "Landstrom lädt"], ["ignition", "Landstrom lädt"], ["cold", "Laden pausiert: zu kalt"]]) {
+    p.run("tick()");
+    await online(p, { ...at, blockReason, currentA: 15, chargeSource: "shore" });
+    assert.equal(p.el("state").textContent, text);
+  }
+  p.run("tick()");
+  await online(p, { ...at, tripDays: 1, tripEndUnix: Math.floor(Date.now() / 1000) + 3600 });
+  assert.equal(p.el("state").textContent, "Ladeziel erreicht, Laden pausiert");
+});

@@ -20,7 +20,7 @@ var RESUME_GRACE_MS = 2000;
 var pollTimer = null, paused = false, lastUse = Date.now(), resumedAt = Date.now();
 var exportBusy = false;   // no polling during a download
 
-var KIND = { none: "ok", cold: "cold", hot: "bad", sensor: "bad", delay: "wait", minoff: "wait", storage: "", ignition: "" };
+var KIND = { none: "ok", cold: "cold", hot: "bad", sensor: "bad", delay: "wait", minoff: "wait", storage: "", ignition: "", shore: "ok" };
 
 function q(id) { return document.getElementById(id); }
 function errText(e) { return T.err[e] || t(T.err.unknown, { code: e }); }

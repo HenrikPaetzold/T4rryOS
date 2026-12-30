@@ -14,6 +14,7 @@
 #include "../logic/ConsumptionEstimator.h"
 #include "../logic/FaultAck.h"
 #include "../logic/LowBattery.h"
+#include "../logic/Notices.h"
 #include "../logic/SocDrift.h"
 #include "../logic/ChipId.h"
 #include "BatteryMonitor.h"
@@ -144,6 +145,10 @@ void BatteryTask(void* pvParameters) {
   uint32_t lastFaultChimeMs = 0;
   FaultAck faultAck;
   LowBattery lowBattery;
+  NoticeChimes noticeChimes;
+  UnplugShore unplug;
+  NoticeFacts facts;
+  facts.poweredOn = System::resetCause() == ResetCause::Power;
 
   bool syncToReport = false;
   float lastPersistedPercent = -1000.0f;
@@ -179,6 +184,7 @@ void BatteryTask(void* pvParameters) {
     if (socLoadPending) {
       SocPersistRequest loaded;
       if (xQueueReceive(socLoadQueue, &loaded, 0) == pdTRUE) {
+        if (facts.poweredOn) facts.offDays = (int)loaded.elapsedDays;
         int32_t unused = ((SocSave)loaded.handoff == SocSave::Plain ? 1 : 0) |
                          (loaded.sameChain ? 0 : 2) | (inaKept ? 0 : 4) | (inaOk ? 0 : 8);
         if (loaded.valid && inaOk &&
@@ -411,6 +417,13 @@ void BatteryTask(void* pvParameters) {
       daysSinceSync = (int)((clock.unixTime - learned.lastSyncUnix) / 86400UL);
     }
 
+    ChargeFeed feed;
+    feed.currentA = sample.valid ? current : NAN;
+    feed.ignitionSensed = IGN_SENSE_INSTALLED && haveControl;
+    feed.ignitionOn = control.ignitionOn;
+    feed.bypassClosed = bypassClosed;
+    for (IoRole r : IO_ROLES) feed.otherCharger |= BOARD_REV == 2 && r == IoRole::ChargeOther;
+
     BatteryState state;
     state.busVoltage = inaOk ? busVoltage : NAN;
     state.current = inaOk ? current : NAN;
@@ -426,6 +439,7 @@ void BatteryTask(void* pvParameters) {
     state.implausible = result.implausible;
     state.daysSinceFullSync = daysSinceSync;
     state.todayAh = learned.dayAh;
+    state.chargeSource = chargeSource(feed).name;
     state.driftDays = interval.open ? (float)(interval.seconds / 86400.0) : -1.0f;
 
     xQueueOverwrite(batteryStateQueue, &state);
@@ -498,6 +512,33 @@ void BatteryTask(void* pvParameters) {
                         cfg.settings.reservePercent, bpWarning, sample.valid ? busVoltage : NAN);
     }
 
+    Chime heard;
+    while (xQueueReceive(chimeHeardQueue, &heard, 0) == pdTRUE) noticeChimes.heard(heard);
+    uint8_t answered;
+    while (xQueueReceive(noticeAnswerQueue, &answered, 0) == pdTRUE) {
+      Settings unused;
+      NOTICES[answered].answer(unused, facts);
+    }
+    if (unplug.standing() && !facts.unplugShore) unplug.answer();
+    bool parked = haveCfg && clock.valid && !tripRunning(cfg.settings, clock.unixTime);
+    if (haveCfg && clock.valid && !parked) facts.poweredOn = false;
+    if (haveCfg && clock.valid && sample.valid) {
+      UnplugInput in;
+      in.parked = parked;
+      in.trusted = result.synced && !result.estimateStale && !result.implausible;
+      in.ignitionOn = feed.ignitionOn;
+      in.onShore = feedsShore(feed) && !feedsNone(feed);
+      in.currentA = current;
+      in.socPercent = result.socPercent;
+      in.goalPercent = cfg.settings.storageTargetPercent;
+      unplug.update(in, now);
+    }
+    facts.unplugShore = unplug.standing();
+    facts.nowUnix = clock.valid ? clock.unixTime : 0;
+    xQueueOverwrite(noticeFactsQueue, &facts);
+    // One failed clock read must not start the count over.
+    if (haveCfg && clock.valid) noticeChimes.update(cfg.settings, facts);
+
     // Only what the page asks the user to act on.
     uint8_t faults = 0;
     if (sample.valid ? result.implausible : SHUNT_INSTALLED) faults |= 1;
@@ -506,7 +547,10 @@ void BatteryTask(void* pvParameters) {
     if (lowBattery.reserve) faults |= FAULT_RESERVE;
     if (lowBattery.cutoff) faults |= FAULT_CUTOFF;
     bool ackPressed = false;
-    if (xQueueReceive(faultAckQueue, &ackPressed, 0) == pdTRUE && ackPressed) faultAck.ack(faults);
+    if (xQueueReceive(faultAckQueue, &ackPressed, 0) == pdTRUE && ackPressed) {
+      faultAck.ack(faults);
+      noticeChimes.pressed();
+    }
     uint8_t faultsDue = faultAck.due(faults);
     bool faultStanding = faultsDue != 0;
     if (faultAck.joined(faultsDue)) lastFaultChimeMs = 0;
@@ -537,10 +581,18 @@ void BatteryTask(void* pvParameters) {
         requestChime(Chime::BypassSafe, lastSafeChimeMs == 0);
         lastSafeChimeMs = now | 1;
       }
-    } else if (faultsHeard != 0) {
-      if (lastFaultChimeMs == 0 || now - lastFaultChimeMs >= feat.faultIntervalMin * 60000UL) {
+    } else {
+      Chime c = Chime::Count;
+      if (faultsHeard != 0 &&
+          (lastFaultChimeMs == 0 || now - lastFaultChimeMs >= feat.faultIntervalMin * 60000UL)) {
         lastFaultChimeMs = now;
-        requestChime(Chime::FaultStanding);
+        c = Chime::FaultStanding;
+      } else if (clock.valid) {
+        c = noticeChimes.due(now, feat.faultIntervalMin);
+      }
+      if (c != Chime::Count) {
+        requestChime(c);
+        noticeChimes.sent(c, now);
       }
     }
 
@@ -548,7 +600,8 @@ void BatteryTask(void* pvParameters) {
     if (!firmwareAlarm)       { lastFwAlarmMs = 0; fwAlarmCount = 0; }
     if (!chargeWhileBlocked && !bypassClosed) lastSafeChimeMs = 0;
     if (!faultStanding)       lastFaultChimeMs = 0;
-    bool faultPending = (faultsDue & ~FAULTS_CHARGE) != 0 && feat.chimes && feat.faultReminder;
+    bool faultPending = ((faultsDue & ~FAULTS_CHARGE) != 0 || noticeChimes.sounding()) &&
+                        feat.chimes && feat.faultReminder;
     xQueueOverwrite(faultPendingQueue, &faultPending);
 
     bool portalActive = false;

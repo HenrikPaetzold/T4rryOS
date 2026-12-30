@@ -5,6 +5,7 @@
 
 import contextlib
 import io
+import json
 import pathlib
 import struct
 import sys
@@ -155,6 +156,54 @@ class Client(unittest.TestCase):
         r = self.dev.request("reboot")
         self.assertTrue(r.ok)
         self.assertEqual(r["counter"], "kept")
+
+
+class TripChimes(unittest.TestCase):
+    def setUp(self):
+        import serve_page
+        from t4diag import fake
+        self.fake, self.page = fake, serve_page
+        self.kept, self.facts = dict(serve_page.settings), dict(serve_page.facts)
+        self.got, self.t = [], 1000.0
+        self.dev = fake.FakeDevice("normal")
+        self.dev.attach(lambda line: self.got.append(json.loads(line[2:])["muted"]))
+
+    def tearDown(self):
+        self.page.settings.update(self.kept)
+        self.page.facts.update(self.facts)
+
+    def minutes(self, n):
+        from unittest import mock
+        with mock.patch.object(self.fake.time, "monotonic", lambda: self.t):
+            for _ in range(n):
+                self.dev.tick()
+                self.t += 60
+        got, self.got = self.got, []
+        return got
+
+    def test_three_per_notice_half_an_hour_apart(self):
+        self.dev.set_scenario("tripsoon")
+        self.assertEqual(self.minutes(31), [False, False])
+        self.assertEqual(self.minutes(300), [False])
+        self.dev.set_scenario("tripover")
+        self.assertEqual(self.minutes(300), [False] * 3)
+
+    def test_back_on_and_unplug(self):
+        self.dev.set_scenario("poweron")
+        self.assertEqual(self.minutes(300), [False] * 3)
+        self.dev.set_scenario("unplug")
+        self.assertEqual(self.minutes(31), [False] * 2)
+        self.page.answer_notice("unplugShore")
+        self.assertEqual(self.minutes(300), [])
+
+    def test_held_back_does_not_count_and_the_reserve_goes_on(self):
+        self.dev.features["faultReminder"] = False
+        self.dev.set_scenario("tripover")
+        self.assertEqual(self.minutes(120), [True] * 4)
+        self.dev.features["faultReminder"] = True
+        self.assertEqual(self.minutes(300), [False] * 3)
+        self.dev.set_scenario("reserve")
+        self.assertEqual(self.minutes(300), [False] * 5)
 
 
 class Images(unittest.TestCase):
@@ -412,10 +461,11 @@ class BenchRun(unittest.TestCase):
             b.t2_2()
             b.t2_3()
             b.t2_16()
+            b.t2_20()
         finally:
             link.shutdown()
         self.assertEqual([r for r in b.results if r[1] == FAIL], [])
-        self.assertEqual([r[0] for r in b.results], ["T2.1", "T2.2", "T2.3", "T2.16"])
+        self.assertEqual([r[0] for r in b.results], ["T2.1", "T2.2", "T2.3", "T2.16", "T2.20"])
 
     def test_report_written_after_every_result(self):
         from t4diag.bench import Bench, PASS
@@ -481,7 +531,7 @@ class BenchRun(unittest.TestCase):
         steps = board_steps()
         refs = [st.ref for st in steps]
         start, faults = refs.index("#18"), refs.index("#51 #52 #56 #57")
-        self.assertEqual(refs[start:faults + 1], ["#18", "T3.3 #46", "#51 #52 #56 #57"])
+        self.assertEqual(refs[start:faults + 1], ["#18", "T3.3 #46", "T3.47", "#51 #52 #56 #57"])
         for st in steps[start + 1:faults + 1]:
             self.assertFalse(st.do or st.ask or st.measure or st.setup, st.ref)
 

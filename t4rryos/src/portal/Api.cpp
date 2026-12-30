@@ -137,12 +137,17 @@ void handleTarget(WebServer& server) {
 // "days" 0 ends the trip; "endUnix" needs the clock.
 void handleTrip(WebServer& server) {
   if (server.hasArg("days")) {
-    respond(server, actStartTrip(server.arg("days").toInt()));
+    long days = server.arg("days").toInt();
+    respond(server, days == 0 ? actEndTrip() : actStartTrip(days));
   } else if (server.hasArg("endUnix")) {
     respond(server, actMoveTripEnd((uint32_t)strtoul(server.arg("endUnix").c_str(), nullptr, 10)));
   } else {
     respondFail(server, 400, "bad request");
   }
+}
+
+void handleNotice(WebServer& server) {
+  respond(server, actAnswerNotice(server.arg("name").c_str()));
 }
 
 void handleSettings(WebServer& server) {
@@ -208,6 +213,7 @@ struct PortalAction {
 const PortalAction ACTIONS[] = {
   {"sync", true, false, actCheckedSync},
   {"full", false, false, actForceFull},
+  {"save", false, false, actSaveCharge},
   {"ackfw", false, false, actAckFirmwareAlarm},
   {"forget", true, false, actForgetLearned},
   {"clearlog", true, true, clearLog},
@@ -430,6 +436,7 @@ void apiRegister(WebServer& server) {
   server.on("/api/log.csv", HTTP_GET, [&server]() { handleLogCsv(server); });
   server.on("/api/diag.csv", HTTP_GET, [&server]() { handleDiagCsv(server); });
   server.on("/api/trip", HTTP_POST, [&server]() { handleTrip(server); });
+  server.on("/api/notice", HTTP_POST, [&server]() { handleNotice(server); });
   server.on("/api/target", HTTP_GET, [&server]() { handleTarget(server); });
   server.on("/api/settings", HTTP_POST, [&server]() { handleSettings(server); });
   server.on("/api/pin", HTTP_POST, [&server]() { handlePin(server); });

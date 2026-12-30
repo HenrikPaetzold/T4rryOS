@@ -163,7 +163,7 @@ the bench, `D_5V1` left out until step 2:
 | 4 | Idle current before the first portal start and after its timeout | the same, else the CYW43 stays powered |
 | 5 | Short button press | one chirp, WiFi appears, page loads, a trip survives a reboot; page closed: two long chirps after 5 min, network gone; page untouched: `pausiert` after 3 min, then the same |
 | 6 | Button held 10 s, bypass on, ignition off | three short chirps, PIN cleared, default WiFi password, settings kept, portal not toggled; bypass off or ignition on: one long beep |
-| 7 | Power-up | `· — ·` |
+| 7 | Power-up | `· — ·`; with the clock set and no trip then `— ·` |
 | 8 | `make upload` with only the Pico on USB | port or `RP2350` drive found, flashed |
 | 9 | Portal on an iPhone and an Android phone at `http://<hostname>.local`, else `192.168.42.1` | page loads; a brief `https` attempt first is normal |
 | 10 | Both QR codes in the printed manual | one joins the WiFi, one opens the page |

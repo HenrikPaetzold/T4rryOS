@@ -42,7 +42,14 @@ int main() {
     Settings s;
     s.tripDays = 1;
     CHECK(nearly(targetSocPercent(s, fresh, usable(13)), 55.0f));
-    CHECK(nearly(targetSocPercent(s, fresh, usable(14)), 100.0f));
+    // In the last days the full charge waits.
+    CHECK(nearly(targetSocPercent(s, fresh, usable(16)), 55.0f));
+    CHECK(nearly(targetSocPercent(s, fresh, usable(17)), 100.0f));
+    s.tripDays = 3;
+    CHECK(fullReason(s, usable(14)) == FullReason::None);
+    s.tripDays = 4;
+    CHECK(fullReason(s, usable(13)) == FullReason::None);
+    CHECK(fullReason(s, usable(14)) == FullReason::Interval);
     s.tripDays = 0;
     CHECK(nearly(targetSocPercent(s, fresh, usable(365)), 55.0f));   // parked
   }

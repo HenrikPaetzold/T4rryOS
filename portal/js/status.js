@@ -12,14 +12,19 @@ function showSoc(v, prefix) {
 
 function drawPill() {
   var s = S, a = s.currentA, charging = false;
-  var st = t(T.pill[s.blockReason] || "–",
+  var why = s.blockReason;
+  // The device holds back only the engine's charger.
+  var shore = s.chargeSource === "shore" && (why === "storage" || why === "ignition");
+  if (shore) why = "shore";
+  else if (why === "storage" && !running()) why = "parked";
+  var st = t(T.pill[why] || "–",
              { s: Math.max(0, s.waitRemainingS - Math.floor((Date.now() - fetchedAt) / 1000)) });
   if (s.blockReason === "none" && a != null) {
     charging = a > 0.5;   // above noise and float trickle
     st += charging ? T.pill.flowing : T.pill.notFlowing;
   }
   q("state").textContent = st;
-  q("state").className = "pill " + (KIND[s.blockReason] || "") + (charging ? " charging" : "");
+  q("state").className = "pill " + (KIND[why] || "") + (charging || shore ? " charging" : "");
 }
 
 function drawStatus(s) {
@@ -66,10 +71,12 @@ function drawStatus(s) {
     logClearWait = "";
     if (q("logCard").open) loadLog();
   }
+  drawNotices(s);
   q("nBp").hidden = !s.bpWarning;
   q("nBp").textContent = T.notice.lowBattery;
   q("nImp").hidden = !s.implausible;
-  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible);
+  // Without a trip the parked card says it.
+  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible) || !running();
   q("nEst").textContent = s.socUnknown ? T.notice.unknown : T.notice.estimated;
 
   q("clk").textContent = s.clockValid ? new Date(s.unixTime * 1000).toLocaleString("de-DE") : T.settings.clockUnset;
@@ -79,7 +86,7 @@ function drawStatus(s) {
 }
 
 function tick() {
-  getJSON("/api/status").then(function (s) {
+  return getJSON("/api/status").then(function (s) {
     S = s;
     fetchedAt = lastOk = Date.now();
     failed = actionFailed = false;

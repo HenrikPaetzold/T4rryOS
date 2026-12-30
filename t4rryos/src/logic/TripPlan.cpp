@@ -14,9 +14,9 @@ FullReason fullReason(const Settings& s, const TripPlanInput& in) {
   if (!in.socUsable) return FullReason::Unsure;
   if (s.forceFullUntilSync) return FullReason::Forced;
   // Parked, the battery would stand full for weeks.
-  if (tripDaysRemaining(s, in.nowUnix) > 0 && in.daysSinceFullSync >= FULL_CHARGE_INTERVAL_DAYS) {
-    return FullReason::Interval;
-  }
+  int left = tripDaysRemaining(s, in.nowUnix);
+  int due = FULL_CHARGE_INTERVAL_DAYS + (left <= FULL_CHARGE_GRACE_DAYS ? FULL_CHARGE_GRACE_DAYS : 0);
+  if (left > 0 && in.daysSinceFullSync >= due) return FullReason::Interval;
   return FullReason::None;
 }
 

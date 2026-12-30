@@ -12,7 +12,7 @@ in the vehicle, and a built and tested hardware2.
 
 ## Firmware
 
-- On the device: power-up with the probe fitted gives only `· — ·`; bypass closed at room
+- On the device: power-up with the probe fitted and a trip running gives only `· — ·`; bypass closed at room
   temperature gives `· · —` after 10–20 s.
 - PCF8563, `IO1`–`IO4` and `VE.DIRECT 1`: not tested on hardware.
 - Logo intro and home-screen icon on a phone.

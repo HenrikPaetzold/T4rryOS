@@ -1,7 +1,10 @@
 #pragma once
 
+#include "../IpcTypes.h"
 #include "../logic/FieldWriter.h"
 #include "../logic/IoRoles.h"
+
+NoticeFacts noticeFacts(const ClockState& clk);
 
 // test/consistency reads the field names from Status.cpp.
 void writeStatus(FieldWriter& w);

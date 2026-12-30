@@ -7,6 +7,7 @@
 #include "../Config.h"
 #include "../IpcTypes.h"
 #include "../System.h"
+#include "../logic/Notices.h"
 #include "../logic/SerialProtocol.h"
 #include "../logic/SocDrift.h"
 #include "../logic/TripPlan.h"
@@ -76,6 +77,13 @@ void writeIo(FieldWriter& w, uint8_t i, const IoPortState& p) {
   w.uinteger("waitS", (p.waitMs + 999UL) / 1000UL);
 }
 
+NoticeFacts noticeFacts(const ClockState& clk) {
+  NoticeFacts f;
+  xQueuePeek(noticeFactsQueue, &f, 0);
+  f.nowUnix = clk.valid ? clk.unixTime : 0;
+  return f;
+}
+
 void writeStatus(FieldWriter& w) {
   SharedControlState ctl = {};
   BatteryState bat = {};
@@ -114,10 +122,22 @@ void writeStatus(FieldWriter& w) {
   w.boolean("bpWarning", bat.bpWarning);
   w.boolean("implausible", bat.implausible);
   w.num("targetPercent", ctl.targetPercent, 0);
+  w.boolean("capping", SHUNT_INSTALLED && CAPPING_ENABLED);
+  w.text("chargeSource", bat.chargeSource ? bat.chargeSource : CHARGE_SOURCES[0].name);
+  // Parked: to the storage target, also while it charges on to 100 %.
+  bool parked = haveCfg && !tripRunning(cfg.settings, clk.valid ? clk.unixTime : 0);
+  float goal = parked ? cfg.settings.storageTargetPercent : ctl.targetPercent;
+  w.integer("chargeLeftMin", bat.valid && !bat.socUnknown
+                                 ? chargeLeftMin(bat.remainingAh, percentToAh(goal), bat.current) : 0);
   w.integer("tripDays", haveCfg ? cfg.settings.tripDays : 0);
   w.uinteger("tripEndUnix", haveCfg ? cfg.settings.tripEndUnix : 0UL);
   w.integer("tripDaysLeft",
             haveCfg ? tripDaysRemaining(cfg.settings, clk.valid ? clk.unixTime : 0) : 0);
+  char notices[NOTICE_NAMES_LEN] = "";
+  NoticeFacts facts = noticeFacts(clk);
+  if (haveCfg) noticeNames(notices, cfg.settings, facts);
+  w.text("notices", notices);
+  w.integer("offDays", facts.offDays);
   w.boolean("pinSet", haveCfg && cfg.settings.pin[0] != '\0');
   w.num("capacityAh", BATTERY_CAPACITY_AH, 1);
   w.num("dailyAh", daily, 1);

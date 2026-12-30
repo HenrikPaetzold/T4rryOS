@@ -62,6 +62,7 @@ class FakeDevice:
         self.counter_kept = None
         self._emit: Callable[[str], None] = lambda line: None
         self._last_reminder = {}
+        self._notices = {}                # name -> [chimes left, last sent], as NoticeChimes
         self._chime_all = []
         self.on_bootsel = None            # set by the virtual port
 
@@ -92,20 +93,35 @@ class FakeDevice:
         sc = self.scenario
         due = None
         f = self.features
+        serve_page.enter(sc)
+        rows = serve_page.NOTICES
+        self._notices = {n: self._notices.get(n, [rows[n]["chimes"], None]) for n in serve_page.standing_notices()}
         if sc in ("critical", "bypasscold"):
             due = ("bypassCritical", f["criticalIntervalS"])
         elif sc == "bypass":
             due = ("bypassSafe", f["bypassIntervalMin"] * 60)
         elif sc in ("implausible", "reserve", "bpwarn", "sensor", "nosync"):
             due = ("faultStanding", f["faultIntervalMin"] * 60)
+        name, at_device = None, False
         if due is None:
             self._last_reminder.clear()
+        else:
+            last = self._last_reminder.get(due[0])
+            if last is None or now - last >= due[1]:
+                name, at_device = due[0], last is None and due[0] == "bypassSafe"
+                self._last_reminder = {name: now}
+        if name is None and (due is None or due[0] == "faultStanding"):
+            for n, (left, sent) in self._notices.items():
+                every = min(rows[n]["everyMin"], f["faultIntervalMin"]) * 60
+                if left and (sent is None or now - sent >= every):
+                    name = rows[n]["chime"]
+                    break
+        if name is None:
             return
-        name, every = due
-        last = self._last_reminder.get(name)
-        if last is None or now - last >= every:
-            self._last_reminder = {name: now}
-            self._play(name, at_device=last is None and name == "bypassSafe")
+        heard = self._play(name, at_device=at_device)
+        for n, state in self._notices.items():
+            if state[0] and rows[n]["chime"] == name:
+                state[:] = [state[0] - heard, now]
 
     def _muted(self, group: str) -> bool:
         now = time.monotonic()
@@ -141,7 +157,9 @@ class FakeDevice:
         return on
 
     def _play(self, name: str, force: bool = False, at_device: bool = False):
-        self._event(event="chime", name=name, muted=not (force or self._allowed(name, at_device)))
+        heard = force or self._allowed(name, at_device)
+        self._event(event="chime", name=name, muted=not heard)
+        return heard
 
     def handle(self, line: str):
         line = line.strip()
@@ -332,6 +350,7 @@ class FakeDevice:
             s["tripDays"] = serve_page.days_left()
         else:
             raise _Refused(400, "usage: trip <days> | end <unix>")
+        serve_page.facts["poweredOn"] = False
         self._ok(ident)
 
     def cmd_set(self, ident, args):

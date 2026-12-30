@@ -187,6 +187,15 @@ def board_steps(rev: int = 1) -> List[Step]:
         Step("T2.8c", "Zone from the phone", cmds=["tz 0 fixed"],
              check=lambda c: c.b.req("tz").get("nowOffsetMin") == time.localtime().tm_gmtoff // 60,
              timeout=60, ask="A banner about the zone?"),
+        Step("T2.20", "Trip notices", run=Bench.t2_20),
+        Step("T3.47", "Trip about to end, on the page", setup=["!tripsoon", "portal on"],
+             do="Page: the notification about the end of the trip, tap OK.",
+             check=lambda c: c.now().get("notices") == "" and c.now().get("tripDays") == 1,
+             ask="It was easy to read, and gone after OK?", undo=["trip 0", "portal off"]),
+        Step("T3.47", "Portal Wake ends the chimes", setup=["feature faults intervalMin 1", "!tripover"],
+             do="After — ·, press Portal Wake briefly and wait 90 s.",
+             check=lambda c: c.portal(True), ask="The portal opened, and no further — · in the 90 s?",
+             undo=["trip 0", "feature faults intervalMin 60", "portal off"]),
         Step("T2.7", "Switches persist", cmds=["feature acks off", "!restart"],
              check=lambda c: c.feature("acks").get("enabled") is False, undo=["feature acks on"]),
         Step("#5", "Portal Wake opens the portal", do="Press Portal Wake briefly.",
@@ -312,6 +321,9 @@ def board_steps(rev: int = 1) -> List[Step]:
         Step("T3.38 #61", "Correction saved before a power cut", setup=["soc 50"],
              do="At once: EIN/AUS off and on (USB out).", reconnect=True,
              check=lambda c: near(c.now().get("socPercent"), 50, 1) and c.now().get("stale") is True),
+        Step("T3.48", "Back on without a trip", setup=["trip 0"], do="EIN/AUS off and on (USB out).", reconnect=True,
+             check=lambda c: c.now().get("notices") == "poweredOn" and c.b.req("info").get("resetReason") == "power",
+             timeout=20, ask="· — ·, then — · within 15 s?", undo=["trip 0"]),
         Step("T3.5 #21", "Power cycle marks an estimate", do="EIN/AUS off and on (USB out).", reconnect=True,
              check=lambda c: c.now().get("stale") is True),
         Step("T3.5b #59", "Flat band at rest keeps the value",
@@ -339,6 +351,7 @@ def board_steps(rev: int = 1) -> List[Step]:
              run=lambda g: g.t18()),
         Step("T3.3 #46", "Counter after 11 min in the bootloader",
              run=lambda g: g.update_keeps(minutes=11, ina_off=False, tid="T3.3")),
+        Step("T3.47", "Three chimes per trip notice", run=lambda g: g.t3_47()),
         Step("#51 #52 #56 #57", "Test-build rows", run=lambda g: g.faults()),
         Step("T3.33", "Every area in the diagnostics", run=lambda g: g.t3_33()),
         Step("T3.30", "Clear refused with 2 presses", setup=["pin 4711", "portal on"],
@@ -388,12 +401,16 @@ def van_steps(rev: int = 1) -> List[Step]:
              check=lambda c: not c.portal(False), timeout=5),
         Step("#23", "Current, engine running", do="Start the engine.",
              measure=Measure("the clamp meter", "A", field="currentA", tol=0.3, pct=5)),
+        Step("T3.49", "Charging by the engine", do="Engine still running.", needs="ign",
+             check=lambda c: c.now().get("chargeSource") == "engine", timeout=30),
         Step("#31", "No restart while cranking", do="(Engine was cranked.)",
              check=lambda c: c.b.req("info").get("uptimeS", 0) >= c.info.get("uptimeS", 0), timeout=5),
         Step("#26", "Key off blocks charging", do="Engine off, key off.", needs="ign",
              check=lambda c: c.now().get("blockReason") == "ignition"
              and c.now().get("chargeEnabled") is False,
              ask="VictronConnect shows the Orion off by remote?"),
+        Step("T3.49", "Charging from shore power", do="Key off, shore charger plugged in.", needs="ign",
+             check=lambda c: c.now().get("chargeSource") == "shore", timeout=60),
         Step("#55", "Portal closes after the timeout", do="Keep the page closed.", needs="ign",
              check=lambda c: c.portal(False), timeout=400),
         Step("#24", "Device off stops the Orion", do="EIN/AUS off, engine running.",
@@ -439,6 +456,9 @@ class Guide(Bench):
         self.values = {}                  # by Measure.name
 
     def special(self, cmd: str) -> Optional[str]:
+        if cmd in ("!tripsoon", "!tripover"):       # 2 s from now
+            end = self.req("time").get("unixTime", 0) + 2 + (86400 if cmd == "!tripsoon" else 0)
+            return self.ok("trip end %d" % end)
         if cmd == "!restart":
             r = self.req("reboot", 20.0)
             return None if r.ok and self.back() else "restart: %s" % (r.error or "not back")
@@ -638,6 +658,32 @@ class Guide(Bench):
 
     def ina_errors(self) -> int:
         return sum(int(r[4]) for r in self.diag_rows() if r[0] == "code" and r[1] == "101")
+
+    def t3_47(self):
+        """Two held back by quiet hours, then three heard, then none"""
+        if not self.clock_ok("T3.47"):
+            return
+        quiet, faults = self.feature("quiet"), self.feature("faults")
+        h = (self.req("time").get("unixTime") // 60 + (self.req("tz").get("nowOffsetMin") or 0)) // 60 % 24
+        print("  About 6 minutes ...")
+        bad = [self.ok(c) for c in ("feature faults intervalMin 1", "feature quiet fromHour %d" % h,
+                                    "feature quiet toHour %d" % ((h + 2) % 24), "feature quiet on")]
+        mark = len(self.events)
+        bad.append(self.special("!tripover"))
+        held = self.wait_chimes(mark, "faultStanding", 2, 100)
+        bad.append(self.ok("feature quiet off"))
+        mark = len(self.events)
+        heard = self.wait_chimes(mark, "faultStanding", 4, 300)
+        if len(held) != 2 or not all(e.get("muted") for e in held):
+            bad.append("not held back in quiet hours")
+        if len(heard) != 3 or any(e.get("muted") for e in heard):
+            bad.append("%d heard, expected 3" % len(heard))
+        bad += [self.ok(c) for c in (
+            "trip 0", "feature faults intervalMin %d" % faults.get("intervalMin", 60),
+            "feature quiet fromHour %d" % quiet.get("fromHour", 21), "feature quiet toHour %d" % quiet.get("toHour", 6),
+            "feature quiet %s" % ("on" if quiet.get("enabled") else "off"))]
+        bad = [b for b in bad if b]
+        self.note("T3.47", FAIL if bad else PASS, "; ".join(bad) or "2 held back, then 3 heard, then none")
 
     def t3_42(self):
         codes = {r[1] for r in self.diag_rows() if r[0] == "code"}

@@ -71,32 +71,35 @@ function drawTrip() {
   q("prev").hidden = !S.socValid;     // no shunt: no target
 }
 
+// The device stores the trip first, then sets the charge target.
+var TRIP_STORED_MS = 400, TRIP_TARGET_MS = 1200;
+function sendChange(url, body, done, failText, then) {
+  post(url, body).then(function (r) {
+    if (!r.ok) {
+      banner(false, t(failText, { err: errText(r.error) }));
+      tick();
+      return;
+    }
+    if (done) banner(true, done);
+    setTimeout(function () {
+      tripDirty = false;
+      shift = 0;
+      tick().then(then);
+    }, TRIP_STORED_MS);
+    setTimeout(tick, TRIP_TARGET_MS);
+  });
+}
+
+// Otherwise the device charges to 100 %.
+function counterTrusted(s) { return s.socValid && s.synced && !s.stale && !s.implausible; }
+
 function saveTrip() {
   var cnt = counting(), body = cnt ? "endUnix=" + pendingEnd() : "days=" + days;
   var n = cnt ? Math.ceil((pendingEnd() - devNow()) / DAY) : days;
   if (n > LONG_DAYS && !confirm(t(T.trip.confirmLong, { days: dayWord(n) }))) return;
-  post("/api/trip", body).then(function (r) {
-    if (r.ok) {
-      tripDirty = false;
-      shift = 0;
-      banner(true, cnt ? T.trip.changed : T.trip.started);
-    } else {
-      banner(false, t(T.trip.notApplied, { err: errText(r.error) }));
-    }
-    tick();
-  });
+  sendChange("/api/trip", body, cnt ? T.trip.changed : T.trip.started, T.trip.notApplied);
 }
 
 function endTrip() {
-  if (!confirm(T.trip.confirmStop)) return;
-  post("/api/trip", "days=0").then(function (r) {
-    if (r.ok) {
-      tripDirty = false;
-      shift = 0;
-      banner(true, T.trip.stopped);
-    } else {
-      banner(false, t(T.trip.notStopped, { err: errText(r.error) }));
-    }
-    tick();
-  });
+  if (confirm(T.trip.confirmStop + (S.capping && counterTrusted(S) ? " " + T.trip.confirmStopTarget : ""))) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
 }

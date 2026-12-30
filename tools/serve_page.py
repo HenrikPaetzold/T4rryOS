@@ -13,9 +13,11 @@
 """
 
 import argparse
+import re
 import socket
 import sys
 import json
+import math
 import pathlib
 import time
 import urllib.parse
@@ -53,6 +55,15 @@ SCENARIOS = {
     "fwalarm":     "the firmware keeps restarting: internal-error notice until Alarm beenden",
     "clockfar":    "device clock 5 min off: the page sets it, with a banner",
     "tzdiff":      "device time zone differs from the phone's: the page takes the phone's",
+    "tripsoon":    "the trip ends within a day: notification with OK",
+    "tripover":    "the trip is over: store or go on",
+    "store":       "storage mode, charge right: switch off",
+    "storefull":   "storage mode, charge too high: run the loads, for how long",
+    "storelow":    "storage mode, charge too low: charge first",
+    "storeshore":  "storage mode, charge too low, shore power charging: how long",
+    "storeblind":  "storage mode, state of charge unknown: the voltage decides",
+    "unplug":      "storage mode, storage target reached on shore power: unplug it",
+    "poweron":     "back on after 43 days: full charge, reminder to set the trip",
     "solar":       "hardware2: a solar charger on IO1 and VE.Direct 1, starter battery on IO2, door contact on IO3, horn on IO4",
     "offline":     "status requests fail, as if the phone had left the WiFi",
 }
@@ -116,6 +127,45 @@ def days_left():
     if t >= end:
         return 0
     return min(TRIP_MAX_DAYS, -(-(end - t) // DAY))
+
+
+def read_notices():
+    """Rows of NOTICES in Notices.h: name -> chime, chimes, everyMin."""
+    src = (ROOT.parent / "t4rryos/src/logic/Notices.h").read_text()
+    return {name: dict(chime=chime[0].lower() + chime[1:], chimes=int(n), everyMin=int(every))
+            for name, chime, n, every in re.findall(r'^  \{"(\w+)", Chime::(\w+), (\d+), (\d+), \w+, \w+\},', src, re.M)}
+
+
+NOTICES = read_notices()
+facts = {"poweredOn": False, "offDays": 0, "unplugShore": False}     # NoticeFacts
+OVER = dict(tripDays=0, tripEndUnix=0)
+
+
+def trip_running(end, t):
+    return settings["tripDays"] > 0 and (end == 0 or t < end)
+
+
+# As logic/Notices.cpp: standing(end, now), what an answer stores, what it changes in the facts.
+NOTICE_RULES = {
+    "poweredOn": (lambda end, t: facts["poweredOn"] and not trip_running(end, t), OVER, dict(poweredOn=False)),
+    "unplugShore": (lambda end, t: facts["unplugShore"], {}, dict(unplugShore=False)),
+    "tripSoon": (lambda end, t: settings["tripDays"] > 1 and 0 < end - t <= DAY, dict(tripDays=1), {}),
+    "tripOver": (lambda end, t: settings["tripDays"] > 0 and not trip_running(end, t) and not facts["poweredOn"],
+                 OVER, {}),
+    "tripEnded": (lambda end, t: settings["tripDays"] == 0 and end != 0 and not facts["poweredOn"], OVER, {}),
+}
+
+
+def standing_notices():
+    t = now()
+    return [n for n in NOTICES if t and NOTICE_RULES[n][0](settings["tripEndUnix"], t)]
+
+
+def answer_notice(name):
+    if name in standing_notices():
+        settings.update(NOTICE_RULES[name][1])
+        facts.update(NOTICE_RULES[name][2])
+
 
 # Newest first.
 LOG = []
@@ -192,11 +242,24 @@ def log_events(*cats):
 
 
 scenario_since = [time.time()]
+TRIPS = {"tripsoon": 23 * 3600, "tripover": -2 * 3600}     # end from now
+SHORE = dict(ignitionOn=False, starterV=None, currentA=15.2)
+STORED = {                                                 # no trip
+    "store": {},
+    "storefull": dict(socPercent=88.0, busV=13.31),
+    "storelow": dict(socPercent=31.0, busV=13.07),
+    "storeshore": dict(SHORE, socPercent=31.0, busV=13.42),
+    "storeblind": dict(synced=False, stale=True, socUnknown=True, lastSyncUnix=0, busV=13.19),
+    "unplug": dict(SHORE, socPercent=56.0, busV=13.49),
+    "poweron": dict(stale=True, socPercent=51.0, busV=13.17),
+}
 
 
 def enter(scenario):
     if scenario == _prev_scenario[0]:
         return
+    if _prev_scenario[0] in TRIPS or _prev_scenario[0] in STORED:       # back to a running trip
+        settings.update(tripDays=3, tripEndUnix=int(time.time()) + 2 * DAY + 5 * 3600)
     _prev_scenario[0] = scenario
     scenario_since[0] = time.time()
     if scenario == "noclock":
@@ -206,6 +269,14 @@ def enter(scenario):
     if scenario == "fwalarm":            # three entries: the alarm is due
         log_events("CRASH", "WATCHDOG PORTAL", "CRASH")
         firmware_alarm[0] = True
+    if scenario in TRIPS:
+        clock.update(valid=True, offset=0)
+        settings.update(tripDays=3, tripEndUnix=now() + TRIPS[scenario])
+    if scenario in STORED:
+        clock.update(valid=True, offset=0)
+        settings.update(OVER)
+    facts.update(poweredOn=scenario == "poweron", offDays=43 if scenario == "poweron" else 0,
+                 unplugShore=scenario == "unplug")
     if scenario == "clockfar":
         clock.update(valid=True, offset=-300)
     if scenario == "tzdiff":
@@ -241,7 +312,7 @@ def full_reason(s, d=None):
         return "unsure"
     if settings["forceFull"]:
         return "forced"
-    return "interval" if d > 0 and since >= 14 else "none"
+    return "interval" if d > 0 and since >= (17 if d <= 3 else 14) else "none"
 
 
 def target_percent(s, d=None):
@@ -254,6 +325,24 @@ def target_percent(s, d=None):
     daily = s["dailyAh"] if s.get("dailySource") == "measured" else settings["manualDailyAh"] or s["dailyAh"]
     need = (d * daily + s["capacityAh"] * settings["reservePct"] / 100) / s["capacityAh"] * 100
     return min(100.0, max(settings["storagePct"], need))
+
+
+def charge_source(s, other=False):
+    """As logic/ChargeSource.cpp"""
+    if s["currentA"] is None or s["currentA"] <= 0.5:
+        return "none"
+    if s["ignitionOn"]:
+        return "engine"
+    return "shore" if s["ignitionOn"] is False and not s["bypassClosed"] and not other else "unknown"
+
+
+def charge_left_min(s):
+    """As Status.cpp"""
+    goal = s["targetPercent"] if trip_running(settings["tripEndUnix"], now()) else settings["storagePct"]
+    left = goal / 100 * s["capacityAh"] - s["remainingAh"]
+    if s["chargeSource"] == "none" or not s["socValid"] or s["socUnknown"] or left <= 0:
+        return 0
+    return math.ceil(left / s["currentA"] * 60)
 
 
 def clamp_settings():
@@ -325,9 +414,17 @@ def status(scenario):
     elif scenario == "parked":
         s.update(ignitionOn=False, starterV=None, chargeEnabled=False, blockReason="ignition")
 
+    standing = TRIPS.get(scenario, 0) < 0 or scenario in STORED
+    if standing:
+        s.update(ignitionOn=False, starterV=None, currentA=-1.6)
+        s.update(STORED.get(scenario, {}))
+        s["remainingAh"] = s["socPercent"]
+
     s["tripDays"] = settings["tripDays"]
     s["tripEndUnix"] = settings["tripEndUnix"]
     s["tripDaysLeft"] = days_left()
+    s["notices"] = ",".join(standing_notices())
+    s["offDays"] = facts["offDays"]
     s["pinSet"] = settings["pin"] != ""
     for k in [sp["key"] for sp in SPECS] + ["quietOn", "quietFromHour", "quietToHour"]:
         s[k] = settings[k]
@@ -340,6 +437,11 @@ def status(scenario):
     if (s["targetPercent"] < 100 and usable and s["blockReason"] == "none"
             and s["socPercent"] >= s["targetPercent"]):
         s.update(chargeEnabled=False, blockReason="storage")
+    s["capping"] = s["socValid"]         # no shunt, no capping
+    s["chargeSource"] = charge_source(s, other=scenario == "solar")
+    s["chargeLeftMin"] = charge_left_min(s)
+    if standing and s["blockReason"] == "none":
+        s.update(chargeEnabled=False, blockReason="ignition")
     track(scenario, s)
 
     daily = s["dailyAh"] or 20.0
@@ -493,8 +595,10 @@ class Handler(BaseHTTPRequestHandler):
                 d = int(arg("days", int))
                 if not 0 <= d <= TRIP_MAX_DAYS:
                     return self._json(400, {"ok": False, "error": "bad request"})
+                ended = t if settings["tripDays"] > 0 else 0        # as actEndTrip
                 settings["tripDays"] = d
-                settings["tripEndUnix"] = t + d * DAY if d > 0 and t else 0
+                settings["tripEndUnix"] = (t and t + d * DAY) if d > 0 else ended
+                facts["poweredOn"] = False
             elif "endUnix" in form:
                 end = int(arg("endUnix", int))
                 if not t or end <= t or end > t + TRIP_MAX_DAYS * DAY:
@@ -502,8 +606,14 @@ class Handler(BaseHTTPRequestHandler):
                 settings["tripEndUnix"] = end
                 settings["tripDays"] = max(settings["tripDays"], 1)
                 settings["tripDays"] = days_left()
+                facts["poweredOn"] = False
             else:
                 return self._json(400, {"ok": False, "error": "bad request"})
+        elif path == "/api/notice":
+            name = form.get("name", [""])[0]
+            if name not in NOTICES:
+                return self._json(400, {"ok": False, "error": "bad request"})
+            answer_notice(name)
         elif path == "/api/pin":
             new = form.get("new", [None])[0]
             if new is None:
@@ -577,6 +687,8 @@ class Handler(BaseHTTPRequestHandler):
                 if st["busV"] < 13.3:            # SYNC_MIN_VOLTAGE_V
                     return self._json(409, {"ok": False, "error": "not full"})
                 settings["forceFull"] = False
+            elif what == "save":
+                pass
             elif what == "full":
                 settings["forceFull"] = True
             else:

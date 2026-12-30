@@ -15,8 +15,10 @@ struct ActionResult {
   bool ok() const { return code == 200; }
 };
 
-ActionResult actStartTrip(long days);            // 0 ends the trip
+ActionResult actStartTrip(long days);            // 0 ends the trip, without a notice
+ActionResult actEndTrip();                       // with the notice tripEnded
 ActionResult actMoveTripEnd(uint32_t endUnix);   // needs a valid clock
+ActionResult actAnswerNotice(const char* name);  // ok when it stands no more
 
 struct SettingsPatch {
   bool has[SETTING_COUNT] = {};
@@ -54,3 +56,4 @@ ActionResult actUnmute(Feature f);               // Feature::Count: all
 
 // kept = false: nothing to keep
 ActionResult actHandoff(bool& kept);
+ActionResult actSaveCharge();                    // before the user switches the device off
