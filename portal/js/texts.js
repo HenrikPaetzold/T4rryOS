@@ -86,6 +86,7 @@ var T = {
     storage: "Ladeziel erreicht, Laden pausiert",
     parked: "Batterie wird geschont, Laden pausiert",
     ignition: "Laden pausiert: Zündung aus",
+    shore: "Landstrom lädt",
     flowing: " · lädt",
     notFlowing: " · kein Ladestrom"
   },
@@ -136,7 +137,7 @@ var T = {
   parking: {
     title: "Einlagerungsmodus",
     next: "Neue Fahrt",
-    spared: "Keine Fahrt geplant. Die Batterie lädt nur bis {pct} %, das schont sie.",
+    spared: "Keine Fahrt geplant. Der Motor lädt die Batterie nur bis {pct} %, das schont sie.",
     full: "Keine Fahrt geplant. Solange das Gerät an ist, lädt der Motor die Batterie bis 100 %.",
     source: { engine: "Der Motor", shore: "Landstrom", unknown: "Das Ladegerät" },
     charging: "{source} lädt mit {a} A",

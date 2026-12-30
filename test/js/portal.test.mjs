@@ -685,6 +685,12 @@ test("target reached reads differently without a trip", async () => {
   const at = { blockReason: "storage", targetPercent: 55 };
   await online(p, at);
   assert.equal(p.el("state").textContent, "Batterie wird geschont, Laden pausiert");
+  // Shore power charges past every block, but a harmful temperature stays in front.
+  for (const [blockReason, text] of [["storage", "Landstrom lädt"], ["ignition", "Landstrom lädt"], ["cold", "Laden pausiert: zu kalt"]]) {
+    p.run("tick()");
+    await online(p, { ...at, blockReason, currentA: 15, chargeSource: "shore" });
+    assert.equal(p.el("state").textContent, text);
+  }
   p.run("tick()");
   await online(p, { ...at, tripDays: 1, tripEndUnix: Math.floor(Date.now() / 1000) + 3600 });
   assert.equal(p.el("state").textContent, "Ladeziel erreicht, Laden pausiert");

@@ -12,14 +12,19 @@ function showSoc(v, prefix) {
 
 function drawPill() {
   var s = S, a = s.currentA, charging = false;
-  var st = t(T.pill[s.blockReason === "storage" && !running() ? "parked" : s.blockReason] || "–",
+  var why = s.blockReason;
+  // The device holds back only the engine's charger.
+  var shore = s.chargeSource === "shore" && (why === "storage" || why === "ignition");
+  if (shore) why = "shore";
+  else if (why === "storage" && !running()) why = "parked";
+  var st = t(T.pill[why] || "–",
              { s: Math.max(0, s.waitRemainingS - Math.floor((Date.now() - fetchedAt) / 1000)) });
   if (s.blockReason === "none" && a != null) {
     charging = a > 0.5;   // above noise and float trickle
     st += charging ? T.pill.flowing : T.pill.notFlowing;
   }
   q("state").textContent = st;
-  q("state").className = "pill " + (KIND[s.blockReason] || "") + (charging ? " charging" : "");
+  q("state").className = "pill " + (KIND[why] || "") + (charging || shore ? " charging" : "");
 }
 
 function drawStatus(s) {

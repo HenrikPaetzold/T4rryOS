@@ -72,6 +72,7 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
     schont den Akku.],
   ..row[Batterie wird geschont, Laden pausiert][Keine Fahrt geplant, voll genug zum Abstellen.],
   ..row[Laden pausiert: Zündung aus][Der Motor lädt nur mit Zündung.],
+  ..row[Landstrom lädt][Bis 100 %, das Gerät kann ihn nicht abschalten.],
   ..row[Laden pausiert: zu kalt][Unter 5 °C schadet Laden dem Akku. Geht ab 8 °C weiter.],
   ..row[Laden pausiert: zu warm][Über 45 °C. Geht unter 42 °C von selbst weiter.],
   ..row[Laden pausiert: Temperaturfühler gestört][Ohne Temperatur wird nicht geladen. Fühler prüfen lassen.],
@@ -109,12 +110,11 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   Abstand von 30 Minuten. Eine Antwort auf der Seite oder ein Druck auf #hw[Portal Wake] beendet das Piepsen.
   #v(3pt)
   #grid(columns: (1fr, 1fr), column-gutter: 14pt, row-gutter: 7pt,
-    [*Morgen endet die Fahrt* \ #btn2[+ 1 Tag] oder mit #btn2[OK] bestätigen.
+    [*Morgen endet die Fahrt* \ #btn2("+ 1 Tag") oder mit #btn2[OK] bestätigen.
      Bei einer Fahrt von nur einem Tag entfällt das.],
     [*Die Fahrt ist vorbei* \ #btn2[Einlagern], wenn der Wagen jetzt steht, oder eine
      #btn2[Neue Fahrt] planen.],
-    [*Landstrom abstecken* \ Ohne geplante Fahrt: voll genug zum Einlagern.
-     Das Gerät kann Landstrom nicht abschalten.],
+    [*Landstrom abstecken* \ Ohne geplante Fahrt: voll genug zum Einlagern.],
     [*Willkommen zurück* \ Nach dem Einschalten: Fahrt einstellen, auch für einen Tag.],
   )
 ]
