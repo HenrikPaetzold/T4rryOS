@@ -517,7 +517,7 @@ test("after a trip the notice goes by the state of charge", async () => {
     p.ctx.given = status({ notices: "tripOver", ...over });
     return p.run("parkingText(given).join(' ')");
   };
-  for (const soc of [40, 55, 70]) assert.match(say({ socPercent: soc }), /4 Wochen.*Hauptschalter.*Life Support/);
+  for (const soc of [40, 55, 70]) assert.match(say({ socPercent: soc }), /4 Wochen.*Hauptschalter.*T4rry Life Support/);
   assert.match(say({ socPercent: 39.9 }), /zu niedrig.*Motor oder Landstrom/);
   assert.match(say({ socPercent: 88 }), /zu hoch.*noch etwa 2 Tage, höchstens 3 Tage\./);
   assert.match(say({ socPercent: 100 }), /noch etwa 3 Tage, höchstens 4 Tage\./);

@@ -124,8 +124,8 @@ var T = {
 
   // After a trip, by the state of charge. Quoted in the Bedienanleitung.
   parking: {
-    ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und Life Support (Ein/Aus) abschalten.",
-            "Danach lädt der Motor die Batterie nicht mehr, bis Life Support wieder an ist."],
+    ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und T4rry Life Support (Ein/Aus) abschalten.",
+            "Danach lädt der Motor die Batterie nicht mehr, bis T4rry Life Support wieder an ist."],
     high: "Der Ladestand der Batterie ist zu hoch für eine Langzeiteinlagerung.",
     run: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch etwa {time}, höchstens {max}. Dann hier nachsehen.",
     runSame: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch höchstens {time}. Dann hier nachsehen.",
