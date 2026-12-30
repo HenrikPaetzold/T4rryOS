@@ -66,6 +66,7 @@ function drawStatus(s) {
     logClearWait = "";
     if (q("logCard").open) loadLog();
   }
+  drawTripNote(s);
   q("nBp").hidden = !s.bpWarning;
   q("nBp").textContent = T.notice.lowBattery;
   q("nImp").hidden = !s.implausible;

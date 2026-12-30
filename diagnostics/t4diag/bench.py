@@ -443,6 +443,27 @@ class Bench:
         bad = [b for b in bad if b]
         self.note("T2.8a", FAIL if bad else PASS, "; ".join(bad) or "60, then 120 at 01:00 UTC (log times: guide-board)")
 
+    def t2_20(self):
+        if not self.clock_ok("T2.20"):
+            return
+        s = self.req("status").data
+        bad = []
+        for what, ahead in (("soon", 86400), ("over", 0)):
+            if not self.until("status", "tripNotice", "none"):
+                bad.append("a notice before '%s'" % what)
+            mark = len(self.events)
+            bad.append(self.ok("trip end %d" % (self.req("time").get("unixTime") + ahead + 3)))
+            if not self.until("status", "tripNotice", what, 10.0):
+                bad.append("no notice '%s'" % what)
+            elif not self.wait_chimes(mark, "faultStanding", 1, 15):
+                bad.append("no chime for '%s'" % what)
+            bad.append(self.ok("trip 0"))
+        end = s.get("tripEndUnix") or 0
+        if s.get("tripDays") and end > self.req("time").get("unixTime"):
+            bad.append(self.ok("trip end %d" % end))
+        bad = [b for b in bad if b]
+        self.note("T2.20", FAIL if bad else PASS, "; ".join(bad) or "soon and over, each with a chime")
+
     def t2_9(self):
         r = self.req("reboot", 20.0)
         counter = r.get("counter")
@@ -564,7 +585,8 @@ def run(link: Link, image: Optional[firmware.Image], wipe: bool, soak: float, fo
     checks = [("T2.1", b.t2_1), ("T2.7a", b.t2_7a), ("T2.13", b.t2_13), ("", lambda: b.done_asking(f is not None)),
               ("T2.2", b.t2_2), ("T2.3", b.t2_3), ("T2.16", b.t2_16), ("T2.5", b.t2_5), ("T2.6", b.t2_6),
               ("T2.7", b.t2_7), ("T2.9", b.t2_9), ("T2.12", b.t2_12), ("T2.10", b.t2_10_11_14),
-              ("T2.17", b.t2_17), ("T2.18", b.t2_18), ("T2.8", b.t2_8), ("T2.8a", b.t2_8a)]
+              ("T2.17", b.t2_17), ("T2.18", b.t2_18), ("T2.8", b.t2_8), ("T2.8a", b.t2_8a),
+              ("T2.20", b.t2_20)]
     if f:
         checks.append(("T3.36", f.run))
     checks.append(("T2.4", (lambda: b.t2_4(soak)) if soak else (lambda: b.note("T2.4", SKIP, "SOAK=60 runs it"))))

@@ -419,3 +419,48 @@ test("connector readings: shown when present, asked rarely while empty", async (
   await online(p);
   assert.equal(asked(), 1);
 });
+
+test("a trip about to end: OK sends the same end, extending adds a day", async () => {
+  const p = loadPortal();
+  const noon = new Date(2026, 5, 10, 12).getTime() / 1000, end = noon + 20 * 3600;
+  const soon = { unixTime: noon, tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, tripNotice: "soon" };
+  await online(p);
+  assert.equal(p.el("nTrip").hidden, true);
+
+  p.run("tick()");
+  await online(p, soon);
+  assert.equal(p.el("nTrip").hidden, false);
+  assert.equal(p.el("ntTitle").textContent, "Morgen endet die Fahrt");
+  assert.equal(p.el("ntOff").hidden, true);
+  assert.equal(p.el("ntNew").hidden, true);
+  assert.equal(p.el("days").firstChild.textContent, "reicht noch ~2 Tage");
+
+  p.run("ackTrip()");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + end);
+  await p.respond("/api/trip", { ok: true });
+  await online(p, { ...soon, tripDays: 1, tripNotice: "none" });
+  assert.equal(p.el("nTrip").hidden, true);
+
+  p.run("tick()");
+  await online(p, { ...soon, unixTime: end - 3600 });
+  assert.equal(p.el("ntTitle").textContent, "Heute endet die Fahrt");
+  p.run("extendTrip()");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + (end + 86400));
+});
+
+test("a trip that is over: OK ends it without a question, extending counts from now", async () => {
+  const p = loadPortal();
+  const now = Math.floor(Date.now() / 1000);
+  p.ctx.confirm = () => { throw new Error("asked"); };
+  await online(p, { tripDays: 3, tripEndUnix: now - 3 * 86400, tripNotice: "over" });
+  assert.equal(p.el("ntTitle").textContent, "Die Fahrt ist vorbei");
+  assert.equal(p.el("ntOff").hidden, false);
+  assert.equal(p.el("ntNew").hidden, false);
+
+  p.run("ackTrip()");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "days=0");
+  await p.respond("/api/trip", { ok: true });
+  p.run("extendTrip()");
+  const end = Number(p.requests.find((r) => r.url === "/api/trip").opts.body.split("=")[1]);
+  assert.ok(Math.abs(end - now - 86400) <= 2);
+});

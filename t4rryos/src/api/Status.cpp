@@ -9,6 +9,7 @@
 #include "../System.h"
 #include "../logic/SerialProtocol.h"
 #include "../logic/SocDrift.h"
+#include "../logic/TripNotice.h"
 #include "../logic/TripPlan.h"
 #include "../tasks/EventLog.h"
 
@@ -118,6 +119,8 @@ void writeStatus(FieldWriter& w) {
   w.uinteger("tripEndUnix", haveCfg ? cfg.settings.tripEndUnix : 0UL);
   w.integer("tripDaysLeft",
             haveCfg ? tripDaysRemaining(cfg.settings, clk.valid ? clk.unixTime : 0) : 0);
+  w.text("tripNotice", tripNoticeName(haveCfg ? tripNotice(cfg.settings, clk.valid ? clk.unixTime : 0)
+                                              : TripNotice::None));
   w.boolean("pinSet", haveCfg && cfg.settings.pin[0] != '\0');
   w.num("capacityAh", BATTERY_CAPACITY_AH, 1);
   w.num("dailyAh", daily, 1);

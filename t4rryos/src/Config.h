@@ -164,6 +164,8 @@ const uint32_t BUZZER_INTERVAL_LATE_MS = 5UL * 60UL * 1000UL;
 const int BUZZER_URGENT_REPEATS = 10;
 const uint32_t BUZZER_BYPASS_SAFE_INTERVAL_MS = 15UL * 60UL * 1000UL;
 const uint32_t BUZZER_FAULT_INTERVAL_MS       = 60UL * 60UL * 1000UL;
+const uint16_t TRIP_INTERVAL_MIN              = 30;
+const uint8_t  TRIP_CHIMES                    = 3;      // per trip notice
 
 const int  WIFI_PASS_MIN_LEN = 8;                    // WPA2
 const int  WIFI_PASS_MAX_LEN = 63;

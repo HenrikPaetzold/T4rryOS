@@ -241,7 +241,7 @@ The device chimes for two reasons only: the page asks for an action, or someone 
 | `— — —` | **charging at a harmful temperature** | every 30 s, then every 5 min | 1 |
 | `— · · —` | the firmware keeps restarting | every 5 min, after six every 10 min | 2 |
 | `· · —` | bypass closed, temperature harmless | at once, then every 15 min | 3 |
-| `— ·` | look at the page: charge or fault | every 60 min; low battery until it charges, a fault until a short press, which also opens the portal | 3 |
+| `— ·` | look at the page: charge or fault | every 60 min; low battery until it charges, a fault until a short press, which also opens the portal; a trip notice every 30 min, three times | 3 |
 | `·` / `— —` | portal opened / closed at the device | once | 4 |
 | `· ·` / `—` | press accepted / refused | once | 4 |
 | `· · ·` | PIN cleared | once | 4 |
@@ -253,8 +253,18 @@ that ends with a restart; critical and firmware alarm can only be muted. Quiet h
 everything but priority 1 and presses at the device.
 
 `— ·` stands for: at the reserve (an estimate counts), near the BatteryProtect cutoff, implausible
-counter, no shunt reading, temperature sensor error, no first full charge after 7 days. A new one
-sounds at once.
+counter, no shunt reading, temperature sensor error, no first full charge after 7 days, a trip
+notice. A new one sounds at once.
+
+Trip notices (`logic/TripNotice`), `tripNotice` in the status, a notification on the page:
+
+- `soon`: a day or less left. Not for a trip planned for one day.
+- `over`: the end has passed. Not for a trip ended by hand.
+
+A notice stops chiming after three, a press, or an answer on the page; a chime held back does not
+count. The notification stays until it is answered: OK on `soon` sends the same end again, which
+sets `tripDays` to 1; OK on `over` ends the trip. Both survive a restart; the count and a press do
+not, so an unanswered notice then chimes up to three times again. Without a clock there is none.
 
 ## Watchdog
 

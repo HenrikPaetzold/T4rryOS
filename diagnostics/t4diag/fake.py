@@ -23,6 +23,7 @@ DEMO_REVISION = "demo"
 DEMO_LAYOUT = ("cfg=43464732/56/96 soc=534f4334/50 log=4c4f4735/28 meta=4d455432/12 "
                "diag=44524331/32 dsum=44534d31/3652")
 DEMO_FS = "102fe000-103fe000"
+TRIP_CHIMES, TRIP_INTERVAL_MIN = 3, 30      # as Config.h
 
 
 def default_features() -> dict:
@@ -62,6 +63,7 @@ class FakeDevice:
         self.counter_kept = None
         self._emit: Callable[[str], None] = lambda line: None
         self._last_reminder = {}
+        self._trip, self._trip_left = "none", 0
         self._chime_all = []
         self.on_bootsel = None            # set by the virtual port
 
@@ -92,12 +94,20 @@ class FakeDevice:
         sc = self.scenario
         due = None
         f = self.features
+        serve_page.enter(sc)
+        trip = serve_page.trip_notice()
+        if trip != self._trip:
+            self._trip, self._trip_left = trip, TRIP_CHIMES
+            self._last_reminder.pop("faultStanding", None)
+        trip_due = trip != "none" and self._trip_left > 0
         if sc in ("critical", "bypasscold"):
             due = ("bypassCritical", f["criticalIntervalS"])
         elif sc == "bypass":
             due = ("bypassSafe", f["bypassIntervalMin"] * 60)
         elif sc in ("implausible", "reserve", "bpwarn", "sensor", "nosync"):
             due = ("faultStanding", f["faultIntervalMin"] * 60)
+        if trip_due and (due is None or due[0] == "faultStanding"):
+            due = ("faultStanding", min(TRIP_INTERVAL_MIN, f["faultIntervalMin"]) * 60)
         if due is None:
             self._last_reminder.clear()
             return
@@ -105,7 +115,9 @@ class FakeDevice:
         last = self._last_reminder.get(name)
         if last is None or now - last >= every:
             self._last_reminder = {name: now}
-            self._play(name, at_device=last is None and name == "bypassSafe")
+            heard = self._play(name, at_device=last is None and name == "bypassSafe")
+            if name == "faultStanding" and trip_due and heard:
+                self._trip_left -= 1
 
     def _muted(self, group: str) -> bool:
         now = time.monotonic()
@@ -141,7 +153,9 @@ class FakeDevice:
         return on
 
     def _play(self, name: str, force: bool = False, at_device: bool = False):
-        self._event(event="chime", name=name, muted=not (force or self._allowed(name, at_device)))
+        heard = force or self._allowed(name, at_device)
+        self._event(event="chime", name=name, muted=not heard)
+        return heard
 
     def handle(self, line: str):
         line = line.strip()

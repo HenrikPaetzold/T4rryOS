@@ -123,6 +123,23 @@
 }
 .note.bad  { background: var(--badbg);  color: var(--bad); }
 .note.warn { background: var(--warnbg); color: var(--warn); }
+.note.trip {
+  padding: 1rem 1.2rem 1.2rem;
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  background: var(--card);
+}
+.note.trip p { margin: .5rem 0 0; }
+.ttl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  font-size: 1.05rem;
+}
+.ttl button { padding: .45rem 1.3rem; }
+.acts { display: flex; gap: .6rem; margin-top: .9rem; }
+.acts button { flex: 1; }
 
 .toasts {
   position: fixed;

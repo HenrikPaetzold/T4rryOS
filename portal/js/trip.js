@@ -71,32 +71,46 @@ function drawTrip() {
   q("prev").hidden = !S.socValid;     // no shunt: no target
 }
 
-function saveTrip() {
-  var cnt = counting(), body = cnt ? "endUnix=" + pendingEnd() : "days=" + days;
-  var n = cnt ? Math.ceil((pendingEnd() - devNow()) / DAY) : days;
-  if (n > LONG_DAYS && !confirm(t(T.trip.confirmLong, { days: dayWord(n) }))) return;
+function drawTripNote(s) {
+  var over = s.tripNotice === "over";
+  q("nTrip").hidden = !over && s.tripNotice !== "soon";
+  if (q("nTrip").hidden) return;
+  var today = new Date(s.unixTime * 1000).toDateString() === new Date(s.tripEndUnix * 1000).toDateString();
+  q("ntTitle").textContent = over ? T.tripNote.over : today ? T.tripNote.today : T.tripNote.tomorrow;
+  q("ntText").textContent = over ? T.tripNote.overText : T.tripNote.soonText;
+  q("ntOff").hidden = q("ntNew").hidden = !over;
+}
+
+function sendTrip(body, done, failText) {
   post("/api/trip", body).then(function (r) {
     if (r.ok) {
       tripDirty = false;
       shift = 0;
-      banner(true, cnt ? T.trip.changed : T.trip.started);
+      if (done) banner(true, done);
     } else {
-      banner(false, t(T.trip.notApplied, { err: errText(r.error) }));
+      banner(false, t(failText, { err: errText(r.error) }));
     }
     tick();
   });
 }
 
+function saveTrip() {
+  var cnt = counting(), body = cnt ? "endUnix=" + pendingEnd() : "days=" + days;
+  var n = cnt ? Math.ceil((pendingEnd() - devNow()) / DAY) : days;
+  if (n > LONG_DAYS && !confirm(t(T.trip.confirmLong, { days: dayWord(n) }))) return;
+  sendTrip(body, cnt ? T.trip.changed : T.trip.started, T.trip.notApplied);
+}
+
 function endTrip() {
-  if (!confirm(T.trip.confirmStop)) return;
-  post("/api/trip", "days=0").then(function (r) {
-    if (r.ok) {
-      tripDirty = false;
-      shift = 0;
-      banner(true, T.trip.stopped);
-    } else {
-      banner(false, t(T.trip.notStopped, { err: errText(r.error) }));
-    }
-    tick();
-  });
+  if (confirm(T.trip.confirmStop)) sendTrip("days=0", T.trip.stopped, T.trip.notStopped);
+}
+
+// The same end again: the device then counts one day and drops the notice.
+function ackTrip() {
+  if (S.tripNotice === "over") sendTrip("days=0", T.trip.stopped, T.trip.notStopped);
+  else sendTrip("endUnix=" + S.tripEndUnix, "", T.trip.notApplied);
+}
+
+function extendTrip() {
+  sendTrip("endUnix=" + (Math.max(S.tripEndUnix, devNow()) + DAY), T.trip.changed, T.trip.notApplied);
 }

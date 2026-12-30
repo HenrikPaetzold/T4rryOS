@@ -69,7 +69,7 @@ ActionResult actMoveTripEnd(uint32_t end) {
   return updateSettings([&](Settings& s) {
     s.tripEndUnix = end;
     if (s.tripDays <= 0) s.tripDays = 1;              // marks the trip as running
-    s.tripDays = tripDaysRemaining(s, clk.unixTime);  // used if the clock is lost
+    s.tripDays = tripDaysRemaining(s, clk.unixTime);  // used if the clock is lost; 1 ends TripNotice::Soon
     return true;
   });
 }

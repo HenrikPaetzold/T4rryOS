@@ -73,12 +73,23 @@
   <div class="note warn" id="nImp" hidden data-t="notice.implausible"></div>
   <div class="note warn" id="nEst" hidden data-t="notice.estimated"></div>
 
+  <div class="note trip" id="nTrip" hidden>
+    <div class="ttl"><strong id="ntTitle"></strong>
+      <button class="p" onclick="ackTrip()" data-t="tripNote.ok"></button></div>
+    <p id="ntText"></p>
+    <p id="ntOff" data-t="tripNote.off"></p>
+    <div class="acts">
+      <button onclick="extendTrip()" data-t="tripNote.extend"></button>
+      <button id="ntNew" onclick="q('tripCard').scrollIntoView({behavior:'smooth',block:'center'})" data-t="tripNote.next"></button>
+    </div>
+  </div>
+
   <div class="card" id="readCard" hidden>
     <strong data-t="readings.title"></strong>
     <div class="row" id="reads"></div>
   </div>
 
-  <div class="card">
+  <div class="card" id="tripCard">
     <strong id="tTitle" data-t="trip.next"></strong>
     <div id="tRun" hidden>
       <p class="left" id="tLeft">–</p>

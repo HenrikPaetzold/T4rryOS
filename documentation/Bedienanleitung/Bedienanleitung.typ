@@ -85,8 +85,6 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
     Landstrom-Ladegerät lädt immer, auch bei Kälte. Bei Frost keinen Landstrom anstecken.],
 )
 
-#pagebreak()
-
 #sec[Fahrt planen]
 #grid(columns: (1fr, 1fr), gutter: 14pt,
   [
@@ -102,6 +100,18 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
     lädt der Akku nur noch so weit, wie es zum Abstellen gut ist.
   ],
 )
+// Wording as portal/js/texts.js.
+#panel[
+  Am Ende der Fahrt meldet sich das Gerät mit #beep(l, s), höchstens dreimal im
+  Abstand von 30 Minuten. #btn2[OK] auf der Seite oder ein Druck auf #hw[Portal Wake] beendet das Piepsen.
+  #v(3pt)
+  #grid(columns: (1fr, 1fr), gutter: 14pt,
+    [*Morgen endet die Fahrt* \ #btn2[1 Tag länger] oder mit #btn2[OK] bestätigen.
+     Bei einer Fahrt von nur einem Tag entfällt das.],
+    [*Die Fahrt ist vorbei* \ #btn2[1 Tag länger], #btn2[Neue Fahrt] oder #btn2[OK]: Das Gerät bleibt an.
+     Nur bei monatelanger Standzeit #hw[Ein/Aus] auf aus: *Dann wird der Akku nicht mehr geladen*, außer mit Landstrom.],
+  )
+]
 
 #sec[Akku ganz leer? Zündung, Landstrom oder Bypass-Schalter]
 #panel[
@@ -153,7 +163,7 @@ WLAN-Passwort wieder das von Seite #page-of(<connect>). Danach den Bypass-Schalt
     beep(s, s, s), [PIN zurückgesetzt],
     beep(l, s, l), [Portal startet nicht],
     beep(s, s, l), [Bypass an (Temperatur ok), alle 15 min],
-    beep(l, s),    [*Ins Portal schauen*, stündlich. #hw[Portal Wake] öffnet es],
+    beep(l, s),    [*Ins Portal schauen*, stündlich, am Fahrtende dreimal. #hw[Portal Wake] öffnet es],
     beep(l, l, l), [*Laden bei schädlicher Temperatur: sofort handeln!*],
     beep(l, s, s, l), [*Schwerwiegender interner Fehler*],
   )

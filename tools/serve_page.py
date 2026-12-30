@@ -53,6 +53,8 @@ SCENARIOS = {
     "fwalarm":     "the firmware keeps restarting: internal-error notice until Alarm beenden",
     "clockfar":    "device clock 5 min off: the page sets it, with a banner",
     "tzdiff":      "device time zone differs from the phone's: the page takes the phone's",
+    "tripsoon":    "the trip ends within a day: notification with OK",
+    "tripover":    "the trip is over: extend, new trip, OK or switch off",
     "solar":       "hardware2: a solar charger on IO1 and VE.Direct 1, starter battery on IO2, door contact on IO3, horn on IO4",
     "offline":     "status requests fail, as if the phone had left the WiFi",
 }
@@ -116,6 +118,16 @@ def days_left():
     if t >= end:
         return 0
     return min(TRIP_MAX_DAYS, -(-(end - t) // DAY))
+
+
+def trip_notice():
+    """As logic/TripNotice.h."""
+    d, end, t = settings["tripDays"], settings["tripEndUnix"], now()
+    if d <= 0 or end == 0 or t == 0:
+        return "none"
+    if t >= end:
+        return "over"
+    return "soon" if d > 1 and end - t <= DAY else "none"
 
 # Newest first.
 LOG = []
@@ -192,11 +204,14 @@ def log_events(*cats):
 
 
 scenario_since = [time.time()]
+TRIPS = {"tripsoon": 23 * 3600, "tripover": -2 * 3600}     # end from now
 
 
 def enter(scenario):
     if scenario == _prev_scenario[0]:
         return
+    if _prev_scenario[0] in TRIPS:       # back to a running trip
+        settings.update(tripDays=3, tripEndUnix=int(time.time()) + 2 * DAY + 5 * 3600)
     _prev_scenario[0] = scenario
     scenario_since[0] = time.time()
     if scenario == "noclock":
@@ -206,6 +221,9 @@ def enter(scenario):
     if scenario == "fwalarm":            # three entries: the alarm is due
         log_events("CRASH", "WATCHDOG PORTAL", "CRASH")
         firmware_alarm[0] = True
+    if scenario in TRIPS:
+        clock.update(valid=True, offset=0)
+        settings.update(tripDays=3, tripEndUnix=now() + TRIPS[scenario])
     if scenario == "clockfar":
         clock.update(valid=True, offset=-300)
     if scenario == "tzdiff":
@@ -328,6 +346,7 @@ def status(scenario):
     s["tripDays"] = settings["tripDays"]
     s["tripEndUnix"] = settings["tripEndUnix"]
     s["tripDaysLeft"] = days_left()
+    s["tripNotice"] = trip_notice()
     s["pinSet"] = settings["pin"] != ""
     for k in [sp["key"] for sp in SPECS] + ["quietOn", "quietFromHour", "quietToHour"]:
         s[k] = settings[k]

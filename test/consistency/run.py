@@ -63,6 +63,25 @@ for c in cases:
     check(abs(c["fw"] - c["dev"]) < 0.01, "page-dev %.2f != firmware %.2f  (%s)" % (c["dev"], c["fw"], tag))
     check(c["fwWhy"] == c["devWhy"], "page-dev %s != firmware %s  (%s)" % (c["devWhy"], c["fwWhy"], tag))
 
+notice_now, notices = 1800000000, []
+for days, left, clocked in itertools.product(
+        [0, 1, 2, 7], [None, -90000, -1, 0, 1, day - 1, day, day + 1, 5 * day], [True, False]):
+    notices.append((days, 0 if left is None else notice_now + left, notice_now if clocked else 0))
+with tempfile.TemporaryDirectory() as tmp:
+    exe = os.path.join(tmp, "notice_cases")
+    subprocess.run([cxx, "-std=c++17", "-DT4_DEFAULTS", "-I" + str(ROOT / "test" / "fakes"),
+                    str(ROOT / "test" / "consistency" / "notice_cases.cpp"), "-o", exe], check=True)
+    fw_notices = subprocess.run([exe], input="\n".join("%d %d %d" % n for n in notices),
+                                capture_output=True, text=True, check=True).stdout.split()
+real_now = serve_page.now
+for (d, end, t), fw in zip(notices, fw_notices):
+    serve_page.settings.update(tripDays=d, tripEndUnix=end)
+    serve_page.now = lambda t=t: t
+    check(serve_page.trip_notice() == fw, "trip notice: page-dev %s, firmware %s (days=%d end=%d now=%d)"
+          % (serve_page.trip_notice(), fw, d, end, t))
+serve_page.now = real_now
+check(len(fw_notices) == len(notices) and set(fw_notices) == {"none", "soon", "over"}, "trip notice cases miss a state")
+
 api_src = (ROOT / "t4rryos/src/api/Status.cpp").read_text()
 handler = api_src[api_src.index("void writeStatus"):api_src.index("void writeInfo")]
 # w.num("socPercent", ...), w.null("ignitionOn") ...
@@ -150,6 +169,9 @@ console_set = {k: (lo, hi) for k, (lo, hi, _u) in console.SETTINGS_KEYS.items()}
 check(fw_set == console_set, "setting ranges: firmware %s, console %s" % (fw_set, console_set))
 
 from t4diag import fake as demo  # noqa: E402
+fw_trip = tuple(int(re.search(r"\b%s\s*= (\d+);" % n, (ROOT / "t4rryos/src/Config.h").read_text()).group(1))
+                for n in ("TRIP_CHIMES", "TRIP_INTERVAL_MIN"))
+check(fw_trip == (demo.TRIP_CHIMES, demo.TRIP_INTERVAL_MIN), "trip chimes: firmware %s, demo device" % (fw_trip,))
 info_src = api_src[api_src.index("void writeInfo"):]
 fw_info = set(re.findall(r'\bw\.\w+\("(\w+)"', info_src))
 demo_src = (ROOT / "diagnostics/t4diag/fake.py").read_text()

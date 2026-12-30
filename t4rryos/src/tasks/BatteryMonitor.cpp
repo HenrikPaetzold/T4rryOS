@@ -15,6 +15,7 @@
 #include "../logic/FaultAck.h"
 #include "../logic/LowBattery.h"
 #include "../logic/SocDrift.h"
+#include "../logic/TripNotice.h"
 #include "../logic/ChipId.h"
 #include "BatteryMonitor.h"
 #include "../System.h"
@@ -144,6 +145,7 @@ void BatteryTask(void* pvParameters) {
   uint32_t lastFaultChimeMs = 0;
   FaultAck faultAck;
   LowBattery lowBattery;
+  TripReminder tripReminder;
 
   bool syncToReport = false;
   float lastPersistedPercent = -1000.0f;
@@ -498,6 +500,11 @@ void BatteryTask(void* pvParameters) {
                         cfg.settings.reservePercent, bpWarning, sample.valid ? busVoltage : NAN);
     }
 
+    bool heard = false;
+    if (xQueueReceive(faultHeardQueue, &heard, 0) == pdTRUE && heard) tripReminder.heard();
+    // One failed clock read must not start the count over.
+    if (haveCfg && clock.valid) tripReminder.update(tripNotice(cfg.settings, clock.unixTime));
+
     // Only what the page asks the user to act on.
     uint8_t faults = 0;
     if (sample.valid ? result.implausible : SHUNT_INSTALLED) faults |= 1;
@@ -505,12 +512,15 @@ void BatteryTask(void* pvParameters) {
     if (SHUNT_INSTALLED && !result.synced && unsyncedLogged) faults |= 4;
     if (lowBattery.reserve) faults |= FAULT_RESERVE;
     if (lowBattery.cutoff) faults |= FAULT_CUTOFF;
+    if (tripReminder.due() == TripNotice::Soon) faults |= FAULT_TRIP_SOON;
+    if (tripReminder.due() == TripNotice::Over) faults |= FAULT_TRIP_OVER;
     bool ackPressed = false;
     if (xQueueReceive(faultAckQueue, &ackPressed, 0) == pdTRUE && ackPressed) faultAck.ack(faults);
     uint8_t faultsDue = faultAck.due(faults);
     bool faultStanding = faultsDue != 0;
     if (faultAck.joined(faultsDue)) lastFaultChimeMs = 0;
     uint8_t faultsHeard = current > CHARGING_A ? faultsDue & ~FAULTS_CHARGE : faultsDue;
+    if (!clock.valid) faultsHeard &= ~FAULTS_TRIP;
 
     Features feat = haveCfg ? cfg.settings.features : Features();
     bool firmwareAlarm = false;
@@ -538,7 +548,7 @@ void BatteryTask(void* pvParameters) {
         lastSafeChimeMs = now | 1;
       }
     } else if (faultsHeard != 0) {
-      if (lastFaultChimeMs == 0 || now - lastFaultChimeMs >= feat.faultIntervalMin * 60000UL) {
+      if (lastFaultChimeMs == 0 || now - lastFaultChimeMs >= faultChimeMin(faultsHeard, feat.faultIntervalMin) * 60000UL) {
         lastFaultChimeMs = now;
         requestChime(Chime::FaultStanding);
       }

@@ -42,7 +42,7 @@ The Pico on USB, nothing else.
 
 | Command | Runs |
 |---|---|
-| `make bench` | flashes, then T2.1–T2.3, T2.5–T2.8a, T2.9–T2.14, T2.16, T2.17; T2.7a and T2.13 with prompts |
+| `make bench` | flashes, then T2.1–T2.3, T2.5–T2.8a, T2.9–T2.14, T2.16, T2.17, T2.20; T2.7a and T2.13 with prompts |
 | `SOAK=60` | adds T2.4 |
 | `WIPE=1` | adds T3.41 |
 | `FAULTS=1` | adds the test build (about 30 min): T3.10, T3.16, T3.22–T3.29, T3.36, T3.37, T3.45, then flashes the normal image back |
@@ -79,6 +79,7 @@ is lost on restart: the clock parts of T3.27 and T3.29 need the full board.
 | T2.17 | Clock without an RTC: `time` set | `clockValid` true, the time runs on; `RTC_WRITE` in `diag`; no clock after `reboot` | bench |
 | T2.18 | No probe: `reboot` twice, 50 s each | one open `SENSOR ERROR`, no new one after the second restart | bench |
 | T2.19 | `make upload` with the Pico in Bootsel (`RP2350` drive) | copied to the drive, `Pico is back on ...` | manual |
+| T2.20 | `trip end` 3 s and one day ahead, then 3 s ahead | `tripNotice` `soon`, then `over`, `— ·` within 15 s each; `trip 0`: `none` | bench |
 
 ## L3 Bench, full board
 
@@ -134,6 +135,7 @@ a meter. First steps 1–24 of the [commissioning](hardware.md#commissioning).
 | T3.44 | hardware2, `loads` in `[io]`, shunt, lab supply on the battery terminals, below 5 A: a restart; 0.2 V above the cutoff for a minute; then 13.3 V for 5 min | `io`: off for at most 40 s, then on; off; on | bench |
 | T3.45 | hardware2 image with `vedirect1 = victron`, test build, `GPIO8` to `GPIO9` on the bare Pico: `fault vedirect 5` | `readings`: 13.24 V, 6.4 A, 87 W, *Bulk*; gone 10 s after the last block | bench |
 | T3.46 | Shunt, lab supply on the battery terminals, below 5 A, portal off, `feature faults intervalMin 1`: 0.2 V above the cutoff for a minute; short press; then above 0.5 A into the battery. In the van: down to the reserve, once `SYNCED`, once estimated | `— ·` at once, then every minute; the press only opens the portal; silent while charging; sounds at the reserve | bench, van |
+| T3.47 | Trip notices, no other fault, `feature faults intervalMin 1`: less than a day left, OK on the page; trip over, short press after the first chime; trip over in quiet hours, then quiet hours off | notification gone after OK; the press opens the portal and ends the chimes, the notification stays; two held back, then three heard, then none | bench |
 
 ## L4 Environment
 
@@ -176,7 +178,7 @@ Commissioning steps 25–38 in [`hardware.md`](hardware.md#commissioning), plus:
 
 | Before | Must have passed |
 |---|---|
-| installing in the van | T2.1–T2.14, T3.1–T3.16, T3.19, T3.22–T3.42, T3.46 (bench), commissioning 1–24, 51–54, 56–61, 63 |
+| installing in the van | T2.1–T2.14, T3.1–T3.16, T3.19, T3.22–T3.42, T3.46 (bench), T3.47, T2.20, commissioning 1–24, 51–54, 56–61, 63 |
 | `[ignition] installed = yes` (the portal then follows the ignition) | T3.18, T3.21, commissioning 55 |
 | `CAPPING_ENABLED` `true` | commissioning 25–33 and T3.1–T3.4 |
 | the trip | T3.17, T5.1–T5.3, T6.1–T6.6 |

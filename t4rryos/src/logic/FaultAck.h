@@ -2,10 +2,21 @@
 
 #include <Arduino.h>
 
+#include "../Config.h"
+
 // Charging ends these, a press does not.
 const uint8_t FAULT_RESERVE = 0x40;
 const uint8_t FAULT_CUTOFF  = 0x80;
 const uint8_t FAULTS_CHARGE = FAULT_RESERVE | FAULT_CUTOFF;
+// Limited by TripReminder.
+const uint8_t FAULT_TRIP_SOON = 0x10;
+const uint8_t FAULT_TRIP_OVER = 0x20;
+const uint8_t FAULTS_TRIP = FAULT_TRIP_SOON | FAULT_TRIP_OVER;
+
+// setMin: feature faults intervalMin
+inline uint16_t faultChimeMin(uint8_t due, uint16_t setMin) {
+  return (due & FAULTS_TRIP) && setMin > TRIP_INTERVAL_MIN ? TRIP_INTERVAL_MIN : setMin;
+}
 
 // One bit per kind. A press silences the other standing ones; new or returning ones sound again.
 struct FaultAck {

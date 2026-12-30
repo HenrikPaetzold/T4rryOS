@@ -101,6 +101,10 @@ static void play(Chime c, bool force = false, bool atDevice = false) {
     return;
   }
   emit(SerialEventKind::Chime, (uint8_t)c);
+  if (c == Chime::FaultStanding && !force) {
+    bool heard = true;
+    xQueueOverwrite(faultHeardQueue, &heard);
+  }
   ChimePulses p = chimePattern(c);
   for (uint8_t i = 0; i < p.count; i++) {
     digitalWrite(PIN_BUZZER, HIGH);
