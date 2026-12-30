@@ -132,6 +132,14 @@
 }
 .note.ask p { margin: .5rem 0 0; }
 .note.ask b { font-weight: 600; }
+.now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 .45rem;
+}
+.now b { color: var(--ok); font-variant-numeric: tabular-nums; }
+.now span { color: var(--mute); }
 .ttl {
   display: flex;
   align-items: center;

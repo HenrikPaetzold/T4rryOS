@@ -599,7 +599,7 @@ test("without a trip: the card stays, by the state of charge and what charges", 
   const say = async (over) => {
     p.run("tick()");
     await online(p, over);
-    return shown(p).replace(/<\/?b>/g, "");
+    return shown(p).replace(/<\/?(b|i|span)>/g, "");
   };
   let html = await say({ targetPercent: 55 });
   assert.match(html, /<strong>Einlagerungsmodus<.*nur bis 55\s%.*4 Wochen/);
@@ -616,16 +616,16 @@ test("without a trip: the card stays, by the state of charge and what charges", 
   assert.match(html, /zu niedrig.*erst mit Motor oder Landstrom laden/);
   assert.deepEqual(buttons(p).map((b) => b.text), ["Neue Fahrt"]);
   html = await say({ ...low, currentA: 15.2, chargeSource: "shore", chargeLeftMin: 95 });
-  assert.match(html, /zu niedrig.*Landstrom lädt mit 15 A, noch etwa 1 Std 35 Min\. Gerät so lange anlassen/);
+  assert.match(html, /zu niedrig.*<p class="now">Landstrom \+15\sA noch etwa 1 Std 35 Min<\/p>/);
   assert.doesNotMatch(html, /erst mit Motor/);
-  assert.match(await say({ ...low, currentA: 25, chargeSource: "engine", chargeLeftMin: 57 }), /Der Motor lädt mit 25 A, noch etwa 1 Stunde\./);
-  assert.match(await say({ ...low, currentA: 9, chargeSource: "unknown", chargeLeftMin: 118 }), /Das Ladegerät lädt mit 9 A, noch etwa 2 Stunden\./);
-  assert.match(await say({ ...low, currentA: 9, chargeSource: "solar", chargeLeftMin: 1 }), /Das Ladegerät lädt mit 9 A, noch etwa 5 Min\./);
+  assert.match(await say({ ...low, currentA: 25, chargeSource: "engine", chargeLeftMin: 57 }), /"now">Motor \+25\sA noch etwa 1 Stunde</);
+  assert.match(await say({ ...low, currentA: 9, chargeSource: "unknown", chargeLeftMin: 118 }), /"now">Ladegerät \+9\sA noch etwa 2 Stunden</);
+  assert.match(await say({ ...low, currentA: 9, chargeSource: "solar", chargeLeftMin: 1 }), /"now">Ladegerät \+9\sA noch etwa 5 Min</);
 
   const shore = { currentA: 12, chargeSource: "shore", targetPercent: 55 };
-  assert.match(await say({ ...shore, socPercent: 60 }), /Landstrom lädt mit 12 A\. Vor dem Ausschalten abstecken.*4 Wochen/);
+  assert.match(await say({ ...shore, socPercent: 60 }), /4 Wochen.*Vor dem Ausschalten Landstrom abstecken.*"now">Landstrom \+12\sA</);
   html = await say({ ...shore, socPercent: 88 });
-  assert.match(html, /zu hoch.*Abstecken und Verbraucher/);
+  assert.match(html, /zu hoch.*Landstrom abstecken und Verbraucher/);
   assert.doesNotMatch(html, /Kühlbox/);
 
   // Gone only with a trip.

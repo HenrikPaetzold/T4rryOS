@@ -59,12 +59,13 @@ function runTime(d) {
   return t(h === 1 ? T.unit.hour : T.unit.hours, { n: h });
 }
 
-// "Landstrom lädt mit 15 A, noch etwa 1 Std 35 Min." Empty while not charging.
-function chargingText(s) {
+// "Landstrom +15 A noch etwa 1 Std 35 Min", with the dot of the live badge. Empty while not charging.
+function chargingHtml(s) {
   if (!s.chargeSource || s.chargeSource === "none") return "";
   var x = T.parking;
-  return t(x.charging, { source: x.source[s.chargeSource] || x.source.unknown, a: Math.round(s.currentA) }) +
-    (s.chargeLeftMin > 0 ? t(x.left, { time: chargeTime(s.chargeLeftMin) }) : "") + ".";
+  return '<p class="now"><i></i>' + (x.source[s.chargeSource] || x.source.unknown) +
+    " <b>" + t(x.amps, { a: Math.round(s.currentA) }) + "</b>" +
+    (s.chargeLeftMin > 0 ? " <span>" + t(x.left, { time: chargeTime(s.chargeLeftMin) }) + "</span>" : "") + "</p>";
 }
 
 // Rounded up to 5 minutes.
@@ -77,14 +78,14 @@ function chargeTime(min) {
 var chargeSaved = false;
 function parkedHtml(s) {
   var x = T.parking, text = parkingText(s), ready = text === x.ready, shore = s.chargeSource === "shore";
-  var now = chargingText(s), lines = [s.targetPercent < 100 ? t(x.spared, { pct: Math.round(s.storagePct) }) : x.full];
-  if (text === x.low && now) lines.push(x.low[0], now + " " + x.keepOn);
-  else if (text[0] === x.high && shore) lines.push(x.high, now + " " + x.unplugRun);
-  else lines = lines.concat(now ? [now + (ready && shore ? " " + x.unplugOff : "")] : [], text);
+  var now = chargingHtml(s), lines = [s.targetPercent < 100 ? t(x.spared, { pct: Math.round(s.storagePct) }) : x.full];
+  if (text === x.low && now) lines.push(x.low[0]);
+  else if (text[0] === x.high && shore) lines.push(x.high, x.unplugRun);
+  else lines = lines.concat(text, ready && shore ? [x.unplugOff] : []);
   if (!ready) chargeSaved = false;
   if (chargeSaved) lines.push("<b>" + x.saved + "</b>");
   return noteHtml(x.title, '<button onclick="showTripCard()">' + x.next + "</button>", lines,
-    ready && !chargeSaved ? '<button class="p" onclick="saveCharge()">' + T.notices.ok + "</button>" : "");
+    now, ready && !chargeSaved ? '<button class="p" onclick="saveCharge()">' + T.notices.ok + "</button>" : "");
 }
 
 function saveCharge() {
@@ -95,9 +96,9 @@ function saveCharge() {
   });
 }
 
-function noteHtml(title, beside, lines, below) {
+function noteHtml(title, beside, lines, now, below) {
   return '<div class="note ask"><div class="ttl"><strong>' + title + "</strong>" + beside + "</div>" +
-    lines.map(function (p) { return "<p>" + p + "</p>"; }).join("") +
+    lines.map(function (p) { return "<p>" + p + "</p>"; }).join("") + now +
     (below ? '<div class="acts">' + below + "</div>" : "") + "</div>";
 }
 
@@ -108,7 +109,7 @@ function noticeHtml(name, s) {
       (x[b.text] || T.notices[b.text]) + "</button>";
   });
   var beside = n.choice ? "" : btns.shift();
-  return noteHtml(x[n.title ? n.title(s) : "title"], beside, n.text(s), btns.join(""));
+  return noteHtml(x[n.title ? n.title(s) : "title"], beside, n.text(s), "", btns.join(""));
 }
 
 var noticesShown = "";
