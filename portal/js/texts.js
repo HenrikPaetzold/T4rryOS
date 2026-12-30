@@ -127,12 +127,12 @@ var T = {
     ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und T4rry Life Support (Ein/Aus) abschalten.",
             "Danach lädt der Motor die Batterie nicht mehr, bis T4rry Life Support wieder an ist."],
     high: "Der Ladestand der Batterie ist zu hoch für eine Langzeiteinlagerung.",
-    run: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch etwa {time}, höchstens {max}. Dann hier nachsehen.",
-    runSame: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch höchstens {time}. Dann hier nachsehen.",
-    runOpen: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox. Morgen hier wieder nachsehen.",
+    run: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch etwa {time}, höchstens {max}. Danach den Ladestand erneut prüfen.",
+    runSame: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch höchstens {time}. Danach den Ladestand erneut prüfen.",
+    runOpen: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox. Morgen den Ladestand erneut prüfen.",
     low: ["Der Ladestand der Batterie ist zu niedrig für eine Langzeiteinlagerung.",
           "Gerät anlassen und erst mit Motor oder Landstrom laden."],
-    unknown: ["Der Ladestand der Batterie ist gerade nicht bekannt. Vor einer Langzeiteinlagerung hier noch einmal nachsehen."]
+    unknown: ["Der Ladestand der Batterie ist gerade nicht bekannt. Vor einer Langzeiteinlagerung erneut prüfen."]
   },
 
   readings: { title: "Anschlüsse" },
