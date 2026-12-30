@@ -13,6 +13,7 @@
 """
 
 import argparse
+import re
 import socket
 import sys
 import json
@@ -54,7 +55,7 @@ SCENARIOS = {
     "clockfar":    "device clock 5 min off: the page sets it, with a banner",
     "tzdiff":      "device time zone differs from the phone's: the page takes the phone's",
     "tripsoon":    "the trip ends within a day: notification with OK",
-    "tripover":    "the trip is over: extend, new trip, OK or switch off",
+    "tripover":    "the trip is over: notification with OK and new trip",
     "solar":       "hardware2: a solar charger on IO1 and VE.Direct 1, starter battery on IO2, door contact on IO3, horn on IO4",
     "offline":     "status requests fail, as if the phone had left the WiFi",
 }
@@ -120,14 +121,30 @@ def days_left():
     return min(TRIP_MAX_DAYS, -(-(end - t) // DAY))
 
 
-def trip_notice():
-    """As logic/TripNotice.h."""
-    d, end, t = settings["tripDays"], settings["tripEndUnix"], now()
-    if d <= 0 or end == 0 or t == 0:
-        return "none"
-    if t >= end:
-        return "over"
-    return "soon" if d > 1 and end - t <= DAY else "none"
+def read_notices():
+    """Rows of NOTICES in Notices.h: name -> chime, chimes, everyMin."""
+    src = (ROOT.parent / "t4rryos/src/logic/Notices.h").read_text()
+    return {name: dict(chime=chime[0].lower() + chime[1:], chimes=int(n), everyMin=int(every))
+            for name, chime, n, every in re.findall(r'^  \{"(\w+)", Chime::(\w+), (\d+), (\d+), \w+, \w+\},', src, re.M)}
+
+
+NOTICES = read_notices()
+# As logic/Notices.cpp: standing(end, now) and what an answer stores.
+NOTICE_RULES = {
+    "tripSoon": (lambda end, t: settings["tripDays"] > 1 and 0 < end - t <= DAY, dict(tripDays=1)),
+    "tripOver": (lambda end, t: settings["tripDays"] > 0 and end != 0 and t >= end, dict(tripDays=0, tripEndUnix=0)),
+}
+
+
+def standing_notices():
+    t = now()
+    return [n for n in NOTICES if t and NOTICE_RULES[n][0](settings["tripEndUnix"], t)]
+
+
+def answer_notice(name):
+    if name in standing_notices():
+        settings.update(NOTICE_RULES[name][1])
+
 
 # Newest first.
 LOG = []
@@ -346,7 +363,7 @@ def status(scenario):
     s["tripDays"] = settings["tripDays"]
     s["tripEndUnix"] = settings["tripEndUnix"]
     s["tripDaysLeft"] = days_left()
-    s["tripNotice"] = trip_notice()
+    s["notices"] = ",".join(standing_notices())
     s["pinSet"] = settings["pin"] != ""
     for k in [sp["key"] for sp in SPECS] + ["quietOn", "quietFromHour", "quietToHour"]:
         s[k] = settings[k]
@@ -523,6 +540,11 @@ class Handler(BaseHTTPRequestHandler):
                 settings["tripDays"] = days_left()
             else:
                 return self._json(400, {"ok": False, "error": "bad request"})
+        elif path == "/api/notice":
+            name = form.get("name", [""])[0]
+            if name not in NOTICES:
+                return self._json(400, {"ok": False, "error": "bad request"})
+            answer_notice(name)
         elif path == "/api/pin":
             new = form.get("new", [None])[0]
             if new is None:

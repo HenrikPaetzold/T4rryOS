@@ -39,7 +39,7 @@ QueueHandle_t portalActiveQueue;
 QueueHandle_t firmwareAlarmQueue;
 QueueHandle_t faultPendingQueue;
 QueueHandle_t faultAckQueue;
-QueueHandle_t faultHeardQueue;
+QueueHandle_t chimeHeardQueue;
 QueueHandle_t logCriticalQueue;
 QueueHandle_t logClearGateQueue;
 QueueHandle_t chirpQueue;
@@ -212,7 +212,7 @@ void init() {
   firmwareAlarmQueue  = xQueueCreate(1, sizeof(bool));
   faultPendingQueue   = xQueueCreate(1, sizeof(bool));
   faultAckQueue       = xQueueCreate(1, sizeof(bool));
-  faultHeardQueue     = xQueueCreate(1, sizeof(bool));
+  chimeHeardQueue     = xQueueCreate(4, sizeof(Chime));
   logCriticalQueue    = xQueueCreate(1, sizeof(bool));
   logClearGateQueue   = xQueueCreate(1, sizeof(LogClearGate));
   chirpQueue          = xQueueCreate(6, sizeof(ChirpRequest));

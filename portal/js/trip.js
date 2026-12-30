@@ -71,20 +71,10 @@ function drawTrip() {
   q("prev").hidden = !S.socValid;     // no shunt: no target
 }
 
-function drawTripNote(s) {
-  var over = s.tripNotice === "over";
-  q("nTrip").hidden = !over && s.tripNotice !== "soon";
-  if (q("nTrip").hidden) return;
-  var today = new Date(s.unixTime * 1000).toDateString() === new Date(s.tripEndUnix * 1000).toDateString();
-  q("ntTitle").textContent = over ? T.tripNote.over : today ? T.tripNote.today : T.tripNote.tomorrow;
-  q("ntText").textContent = over ? T.tripNote.overText : T.tripNote.soonText;
-  q("ntOff").hidden = q("ntNew").hidden = !over;
-}
-
 // The device stores the trip first, then sets the charge target.
 var TRIP_STORED_MS = 400, TRIP_TARGET_MS = 1200;
-function sendTrip(body, done, failText) {
-  post("/api/trip", body).then(function (r) {
+function sendChange(url, body, done, failText, then) {
+  post(url, body).then(function (r) {
     if (!r.ok) {
       banner(false, t(failText, { err: errText(r.error) }));
       tick();
@@ -94,7 +84,7 @@ function sendTrip(body, done, failText) {
     setTimeout(function () {
       tripDirty = false;
       shift = 0;
-      tick();
+      tick().then(then);
     }, TRIP_STORED_MS);
     setTimeout(tick, TRIP_TARGET_MS);
   });
@@ -104,19 +94,9 @@ function saveTrip() {
   var cnt = counting(), body = cnt ? "endUnix=" + pendingEnd() : "days=" + days;
   var n = cnt ? Math.ceil((pendingEnd() - devNow()) / DAY) : days;
   if (n > LONG_DAYS && !confirm(t(T.trip.confirmLong, { days: dayWord(n) }))) return;
-  sendTrip(body, cnt ? T.trip.changed : T.trip.started, T.trip.notApplied);
+  sendChange("/api/trip", body, cnt ? T.trip.changed : T.trip.started, T.trip.notApplied);
 }
 
 function endTrip() {
-  if (confirm(T.trip.confirmStop)) sendTrip("days=0", T.trip.stopped, T.trip.notStopped);
-}
-
-// The same end again: the device then counts one day and drops the notice.
-function ackTrip() {
-  if (S.tripNotice === "over") sendTrip("days=0", T.trip.stopped, T.trip.notStopped);
-  else sendTrip("endUnix=" + S.tripEndUnix, "", T.trip.notApplied);
-}
-
-function extendTrip() {
-  sendTrip("endUnix=" + (Math.max(S.tripEndUnix, devNow()) + DAY), T.trip.changed, T.trip.notApplied);
+  if (confirm(T.trip.confirmStop)) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
 }

@@ -79,7 +79,7 @@ is lost on restart: the clock parts of T3.27 and T3.29 need the full board.
 | T2.17 | Clock without an RTC: `time` set | `clockValid` true, the time runs on; `RTC_WRITE` in `diag`; no clock after `reboot` | bench |
 | T2.18 | No probe: `reboot` twice, 50 s each | one open `SENSOR ERROR`, no new one after the second restart | bench |
 | T2.19 | `make upload` with the Pico in Bootsel (`RP2350` drive) | copied to the drive, `Pico is back on ...` | manual |
-| T2.20 | `trip end` 3 s and one day ahead, then 3 s ahead | `tripNotice` `soon`, then `over`, `— ·` within 15 s each; `trip 0`: `none` | bench |
+| T2.20 | `trip end` 3 s and one day ahead, then 3 s ahead | `notices` `tripSoon`, then `tripOver`, `— ·` within 15 s each; `trip 0`: empty | bench |
 
 ## L3 Bench, full board
 

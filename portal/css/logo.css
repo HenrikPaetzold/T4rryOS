@@ -121,7 +121,8 @@
 .intro h1 { transform-origin: 0 0; animation: fly var(--move); }
 .intro .live { animation: appear var(--status-time) calc(var(--go) + var(--status-delay)) ease-out both; }
 .intro ~ .card,
-.intro ~ .note { animation: rise var(--move); }
+.intro ~ .note,
+.intro ~ #notices .note { animation: rise var(--move); }
 .sheet span { animation: appear var(--text-time) var(--text-start) ease-in-out both; }
 .sheet .lg-pen { animation: pen var(--d) var(--t) both; animation-timing-function: var(--f); }
 .sheet .lg-light { animation: bulb var(--light-time) var(--t) linear both; }

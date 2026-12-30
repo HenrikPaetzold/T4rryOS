@@ -108,7 +108,7 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   #grid(columns: (1fr, 1fr), gutter: 14pt,
     [*Morgen endet die Fahrt* \ #btn2[+ 1 Tag] oder mit #btn2[OK] bestätigen.
      Bei einer Fahrt von nur einem Tag entfällt das.],
-    [*Die Fahrt ist vorbei* \ #btn2[+ 1 Tag], #btn2[Neue Fahrt] oder #btn2[OK]: Das Gerät bleibt an.
+    [*Die Fahrt ist vorbei* \ Mit #btn2[OK] bestätigen oder eine #btn2[Neue Fahrt] planen. Das Gerät bleibt an.
      Nur bei monatelanger Standzeit #hw[Ein/Aus] auf aus: *Dann wird der Akku nicht mehr geladen*, außer mit Landstrom.],
   )
 ]

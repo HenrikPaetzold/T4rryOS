@@ -5,6 +5,7 @@
 
 #include "../Config.h"
 #include "../IpcTypes.h"
+#include "../logic/Notices.h"
 #include "../logic/PendingSettings.h"
 #include "../logic/Pin.h"
 #include "../logic/TripPlan.h"
@@ -69,7 +70,18 @@ ActionResult actMoveTripEnd(uint32_t end) {
   return updateSettings([&](Settings& s) {
     s.tripEndUnix = end;
     if (s.tripDays <= 0) s.tripDays = 1;              // marks the trip as running
-    s.tripDays = tripDaysRemaining(s, clk.unixTime);  // used if the clock is lost; 1 ends TripNotice::Soon
+    s.tripDays = tripDaysRemaining(s, clk.unixTime);  // used if the clock is lost
+    return true;
+  });
+}
+
+ActionResult actAnswerNotice(const char* name) {
+  const Notice* n = noticeByName(name);
+  if (!n) return BAD_REQUEST;
+  ClockState clk = {};
+  if (!readClock(clk)) return BUSY;
+  return updateSettings([&](Settings& s) {
+    if (noticeStanding(*n, s, clk.unixTime)) n->answer(s);
     return true;
   });
 }

@@ -66,7 +66,7 @@ function drawStatus(s) {
     logClearWait = "";
     if (q("logCard").open) loadLog();
   }
-  drawTripNote(s);
+  drawNotices(s);
   q("nBp").hidden = !s.bpWarning;
   q("nBp").textContent = T.notice.lowBattery;
   q("nImp").hidden = !s.implausible;
@@ -80,7 +80,7 @@ function drawStatus(s) {
 }
 
 function tick() {
-  getJSON("/api/status").then(function (s) {
+  return getJSON("/api/status").then(function (s) {
     S = s;
     fetchedAt = lastOk = Date.now();
     failed = actionFailed = false;

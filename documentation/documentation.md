@@ -196,6 +196,7 @@ fields and buttons from data attributes; `js/spec.js` is generated from `SETTING
 | `GET /api/target?days=` | charge target for a trip |
 | `GET /api/log`, `/api/log.csv`, `/api/diag.csv` | newest 20 entries (`grp=`), all entries, diagnostics |
 | `POST /api/trip` | `days` (0 ends it) or `endUnix` |
+| `POST /api/notice` | `name`: answers a [notice](#notices) |
 | `POST /api/settings`, `/api/wifi` | with `pin` |
 | `POST /api/action` | `sync`, `clearlog`, `forget`, `wipe` with `pin`; `ackfw` without |
 | `POST /api/time` | clock and time zone from the phone |
@@ -256,15 +257,22 @@ everything but priority 1 and presses at the device.
 counter, no shunt reading, temperature sensor error, no first full charge after 7 days, a trip
 notice. A new one sounds at once.
 
-Trip notices (`logic/TripNotice`), `tripNotice` in the status, a notification on the page:
+### Notices
 
-- `soon`: a day or less left. Not for a trip planned for one day.
-- `over`: the end has passed. Not for a trip ended by hand.
+A notice is a notification on the page with a few chimes that bring the user there. Its row in
+`NOTICES` (`logic/Notices.h`) holds the chime, how often, how far apart, when it stands and what an
+answer stores; `portal/js/notices.js` its buttons, `js/texts.js` its texts. The status lists the
+standing ones in `notices`, separated by commas; `POST /api/notice` answers one.
 
-A notice stops chiming after three, a press, or an answer on the page; a chime held back does not
-count. The notification stays until it is answered: OK on `soon` sends the same end again, which
-sets `tripDays` to 1; OK on `over` ends the trip. Both survive a restart; the count and a press do
-not, so an unanswered notice then chimes up to three times again. Without a clock there is none.
+| Notice | Stands | An answer |
+|---|---|---|
+| `tripSoon` | a day or less left; not for a trip planned for one day | sets `tripDays` to 1 |
+| `tripOver` | the end has passed; not for a trip ended by hand | ends the trip |
+
+It stops chiming when its count is used up, after a press, or once answered. A chime held back does
+not count, a fault's chime of the same pattern does. `faults intervalMin` shortens the interval if
+it is below the notice's. The notification stays until it is answered. An answer survives a restart;
+the count and a press do not. Without a clock no notice stands.
 
 ## Watchdog
 
@@ -394,6 +402,7 @@ device, and `test/consistency` for everything that exists twice. CI also compile
 |---|---|
 | rule | `logic/` with a test, wired into its task |
 | battery setting | `SETTING_SPECS` (`Settings.h`), console `SETTINGS_KEYS` |
+| notice | `NOTICES` (`logic/Notices.h`), `NOTICES` (`js/notices.js`), text in `js/texts.js`, page-dev |
 | portal button | `ACTIONS` (`portal/Api.cpp`), text in `js/texts.js` |
 | serial command | `SERIAL_COMMANDS`, `COMMANDS`, console `HELP`, demo device, Serviceanleitung |
 | log category | `EventCategory.h`, `EventLog::categoryName`, page `cat`, page-dev, Serviceanleitung |

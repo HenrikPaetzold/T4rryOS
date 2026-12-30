@@ -448,12 +448,12 @@ class Bench:
             return
         s = self.req("status").data
         bad = []
-        for what, ahead in (("soon", 86400), ("over", 0)):
-            if not self.until("status", "tripNotice", "none"):
+        for what, ahead in (("tripSoon", 86400), ("tripOver", 0)):
+            if not self.until("status", "notices", ""):
                 bad.append("a notice before '%s'" % what)
             mark = len(self.events)
             bad.append(self.ok("trip end %d" % (self.req("time").get("unixTime") + ahead + 3)))
-            if not self.until("status", "tripNotice", what, 10.0):
+            if not self.until("status", "notices", what, 10.0):
                 bad.append("no notice '%s'" % what)
             elif not self.wait_chimes(mark, "faultStanding", 1, 15):
                 bad.append("no chime for '%s'" % what)

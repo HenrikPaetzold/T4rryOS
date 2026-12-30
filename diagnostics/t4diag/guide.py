@@ -190,7 +190,7 @@ def board_steps(rev: int = 1) -> List[Step]:
         Step("T2.20", "Trip notices", run=Bench.t2_20),
         Step("T3.47", "Trip about to end, on the page", setup=["!tripsoon", "portal on"],
              do="Page: the notification about the end of the trip, tap OK.",
-             check=lambda c: c.now().get("tripNotice") == "none" and c.now().get("tripDays") == 1,
+             check=lambda c: c.now().get("notices") == "" and c.now().get("tripDays") == 1,
              ask="It was easy to read, and gone after OK?", undo=["trip 0", "portal off"]),
         Step("T3.47", "Portal Wake ends the chimes", setup=["feature faults intervalMin 1", "!tripover"],
              do="After — ·, press Portal Wake briefly and wait 90 s.",

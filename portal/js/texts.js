@@ -103,17 +103,21 @@ var T = {
     unknown: "Ladezustand unbekannt. Einmal bis 100 % laden."
   },
 
-  // Quoted in the Bedienanleitung.
-  tripNote: {
-    tomorrow: "Morgen endet die Fahrt",
-    today: "Heute endet die Fahrt",
-    over: "Die Fahrt ist vorbei",
-    soonText: "Danach lädt der Akku nur noch bis zum Ladeziel fürs Abstellen.",
-    overText: "Verlängern oder eine neue Fahrt starten. Mit OK bleibt das Gerät an und lädt bis zum Ladeziel fürs Abstellen.",
-    off: "Monatelang abgestellt? Ein/Aus am Gerät auf aus. Ausgeschaltet wird der Akku nicht mehr geladen, außer mit Landstrom.",
+  // By name, see js/notices.js. Quoted in the Bedienanleitung.
+  notices: {
     ok: "OK",
-    extend: "+ 1 Tag",
-    next: "Neue Fahrt"
+    tripSoon: {
+      title: "Morgen endet die Fahrt",
+      today: "Heute endet die Fahrt",
+      text: ["Danach lädt der Akku nur noch bis zum Ladeziel fürs Abstellen."],
+      extend: "+ 1 Tag"
+    },
+    tripOver: {
+      title: "Die Fahrt ist vorbei",
+      text: ["Der Akku lädt jetzt nur noch bis zum Ladeziel fürs Abstellen.",
+             "Monatelang abgestellt? Ein/Aus am Gerät auf aus. Ausgeschaltet wird der Akku nicht mehr geladen, außer mit Landstrom."],
+      next: "Neue Fahrt"
+    }
   },
 
   readings: { title: "Anschlüsse" },

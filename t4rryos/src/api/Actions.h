@@ -17,6 +17,7 @@ struct ActionResult {
 
 ActionResult actStartTrip(long days);            // 0 ends the trip
 ActionResult actMoveTripEnd(uint32_t endUnix);   // needs a valid clock
+ActionResult actAnswerNotice(const char* name);  // ok when it stands no more
 
 struct SettingsPatch {
   bool has[SETTING_COUNT] = {};

@@ -145,6 +145,10 @@ void handleTrip(WebServer& server) {
   }
 }
 
+void handleNotice(WebServer& server) {
+  respond(server, actAnswerNotice(server.arg("name").c_str()));
+}
+
 void handleSettings(WebServer& server) {
   if (!pinned(server)) return;
   SettingsPatch p;
@@ -430,6 +434,7 @@ void apiRegister(WebServer& server) {
   server.on("/api/log.csv", HTTP_GET, [&server]() { handleLogCsv(server); });
   server.on("/api/diag.csv", HTTP_GET, [&server]() { handleDiagCsv(server); });
   server.on("/api/trip", HTTP_POST, [&server]() { handleTrip(server); });
+  server.on("/api/notice", HTTP_POST, [&server]() { handleNotice(server); });
   server.on("/api/target", HTTP_GET, [&server]() { handleTarget(server); });
   server.on("/api/settings", HTTP_POST, [&server]() { handleSettings(server); });
   server.on("/api/pin", HTTP_POST, [&server]() { handlePin(server); });

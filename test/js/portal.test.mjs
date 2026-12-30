@@ -420,64 +420,89 @@ test("connector readings: shown when present, asked rarely while empty", async (
   assert.equal(asked(), 1);
 });
 
-test("a trip about to end: OK sends the same end, extending adds a day", async () => {
+const shown = (p) => p.el("notices").innerHTML;
+const buttons = (p) => [...shown(p).matchAll(/onclick="([^"]+)">([^<]+)</g)].map((m) => ({ tap: m[1], text: m[2] }));
+const tap = (p, text) => p.run(buttons(p).find((b) => b.text === text).tap);
+
+test("a trip about to end: OK answers, + 1 Tag moves the end", async () => {
   const p = loadPortal();
   const noon = new Date(2026, 5, 10, 12).getTime() / 1000, end = noon + 20 * 3600;
-  const soon = { unixTime: noon, tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, tripNotice: "soon" };
+  const soon = { unixTime: noon, tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, notices: "tripSoon" };
   await online(p);
-  assert.equal(p.el("nTrip").hidden, true);
+  assert.equal(shown(p), "");
 
   p.run("tick()");
   await online(p, soon);
-  assert.equal(p.el("nTrip").hidden, false);
-  assert.equal(p.el("ntTitle").textContent, "Morgen endet die Fahrt");
-  assert.equal(p.el("ntOff").hidden, true);
-  assert.equal(p.el("ntNew").hidden, true);
+  assert.match(shown(p), /<strong>Morgen endet die Fahrt</);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "+ 1 Tag"]);
   assert.equal(p.el("days").firstChild.textContent, "reicht noch ~2 Tage");
 
-  p.run("ackTrip()");
-  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + end);
-  await p.respond("/api/trip", { ok: true });
+  tap(p, "OK");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=tripSoon");
+  await p.respond("/api/notice", { ok: true });
   p.elapse(400);
-  await online(p, { ...soon, tripDays: 1, tripNotice: "none" });
-  assert.equal(p.el("nTrip").hidden, true);
+  await online(p, { ...soon, tripDays: 1, notices: "" });
+  assert.equal(shown(p), "");
 
   p.run("tick()");
   await online(p, { ...soon, unixTime: end - 3600 });
-  assert.equal(p.el("ntTitle").textContent, "Heute endet die Fahrt");
-  p.run("extendTrip()");
+  assert.match(shown(p), /<strong>Heute endet die Fahrt</);
+  tap(p, "+ 1 Tag");
   assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + (end + 86400));
 });
 
-test("a trip that is over: OK ends it without a question, extending counts from now", async () => {
+test("a trip that is over: Neue Fahrt answers too, then leads to the empty trip card", async () => {
   const p = loadPortal();
   const now = Math.floor(Date.now() / 1000);
+  const over = { tripDays: 3, tripEndUnix: now - 3 * 86400, notices: "tripOver" };
   p.ctx.confirm = () => { throw new Error("asked"); };
-  await online(p, { tripDays: 3, tripEndUnix: now - 3 * 86400, tripNotice: "over" });
-  assert.equal(p.el("ntTitle").textContent, "Die Fahrt ist vorbei");
-  assert.equal(p.el("ntOff").hidden, false);
-  assert.equal(p.el("ntNew").hidden, false);
+  await online(p, over);
+  assert.match(shown(p), /<strong>Die Fahrt ist vorbei<.*nicht mehr geladen/);
+  assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "Neue Fahrt"]);
 
-  p.run("ackTrip()");
-  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "days=0");
-  await p.respond("/api/trip", { ok: true });
-  p.run("extendTrip()");
-  const end = Number(p.requests.find((r) => r.url === "/api/trip").opts.body.split("=")[1]);
-  assert.ok(Math.abs(end - now - 86400) <= 2);
+  tap(p, "Neue Fahrt");
+  assert.equal(p.requests.find((r) => r.url === "/api/notice").opts.body, "name=tripOver");
+  await p.respond("/api/notice", { ok: true });
+  assert.ok(!p.el("tripCard").scrolledTo);
+  p.elapse(400);
+  await online(p, { notices: "" });
+  assert.equal(shown(p), "");
+  assert.equal(p.el("tTitle").textContent, "Nächste Fahrt");
+  assert.equal(p.el("tSave").textContent, "Fahrt starten");
+  assert.ok(p.el("tripCard").scrolledTo);
+
+  // OK stays where it is; a refusal keeps the notice.
+  const r = loadPortal();
+  await online(r, over);
+  tap(r, "OK");
+  await r.respond("/api/notice", { ok: false, error: "busy" }, false);
+  assert.match(shown(r), /Die Fahrt ist vorbei/);
+  assert.ok(!r.el("tripCard").scrolledTo);
+});
+
+test("notices: several at once, an unknown one is left out, a poll does not redraw", async () => {
+  const p = loadPortal();
+  const s = { tripDays: 3, tripEndUnix: 1, notices: "tripSoon,later,tripOver" };
+  await online(p, s);
+  assert.equal(shown(p).match(/note ask/g).length, 2);
+  p.el("notices").innerHTML = "kept";
+  p.run("tick()");
+  await online(p, s);
+  assert.equal(shown(p), "kept");
 });
 
 test("+ 1 Tag updates the whole page: trip first, then the charge target", async () => {
   const p = loadPortal();
   const now = Math.floor(Date.now() / 1000), end = now + 20 * 3600;
-  await online(p, { tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, tripNotice: "soon", targetPercent: 55 });
-  p.run("extendTrip()");
+  await online(p, { tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, notices: "tripSoon", targetPercent: 55 });
+  tap(p, "+ 1 Tag");
   await p.respond("/api/trip", { ok: true });
   assert.ok(!p.requests.some((r) => r.url === "/api/status"));   // too early: still the old trip
 
-  const longer = { tripDays: 2, tripEndUnix: end + 86400, tripDaysLeft: 2, tripNotice: "none" };
+  const longer = { tripDays: 2, tripEndUnix: end + 86400, tripDaysLeft: 2, notices: "" };
   p.elapse(400);
   await online(p, { ...longer, targetPercent: 55 });
-  assert.equal(p.el("nTrip").hidden, true);
+  assert.equal(shown(p), "");
   assert.match(p.el("tLeft").textContent, /^noch 1 Tag /);
   assert.ok(p.requests.some((r) => r.url === "/api/target?days=2"));
 

@@ -13,6 +13,7 @@
 #include "../logic/ChimePattern.h"
 #include "../logic/CivilTime.h"
 #include "../logic/Features.h"
+#include "../logic/Notices.h"
 #include "../logic/Pin.h"
 #include "../logic/PortalFollow.h"
 #include "../logic/WifiPassword.h"
@@ -101,10 +102,7 @@ static void play(Chime c, bool force = false, bool atDevice = false) {
     return;
   }
   emit(SerialEventKind::Chime, (uint8_t)c);
-  if (c == Chime::FaultStanding && !force) {
-    bool heard = true;
-    xQueueOverwrite(faultHeardQueue, &heard);
-  }
+  if (!force && noticeUses(c)) xQueueSend(chimeHeardQueue, &c, 0);
   ChimePulses p = chimePattern(c);
   for (uint8_t i = 0; i < p.count; i++) {
     digitalWrite(PIN_BUZZER, HIGH);

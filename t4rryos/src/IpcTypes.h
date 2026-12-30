@@ -205,7 +205,7 @@ extern QueueHandle_t portalActiveQueue;
 extern QueueHandle_t firmwareAlarmQueue;   // bool
 extern QueueHandle_t faultPendingQueue;    // bool: a press acknowledges and opens the portal
 extern QueueHandle_t faultAckQueue;        // bool: pressed
-extern QueueHandle_t faultHeardQueue;      // bool: FaultStanding sounded, not held back
+extern QueueHandle_t chimeHeardQueue;      // Chime of a notice, sounded and not held back
 extern QueueHandle_t logCriticalQueue;     // bool
 
 extern QueueHandle_t logClearGateQueue;

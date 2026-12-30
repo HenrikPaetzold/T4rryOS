@@ -74,13 +74,26 @@ with tempfile.TemporaryDirectory() as tmp:
     fw_notices = subprocess.run([exe], input="\n".join("%d %d %d" % n for n in notices),
                                 capture_output=True, text=True, check=True).stdout.split()
 real_now = serve_page.now
+seen = set()
 for (d, end, t), fw in zip(notices, fw_notices):
     serve_page.settings.update(tripDays=d, tripEndUnix=end)
     serve_page.now = lambda t=t: t
-    check(serve_page.trip_notice() == fw, "trip notice: page-dev %s, firmware %s (days=%d end=%d now=%d)"
-          % (serve_page.trip_notice(), fw, d, end, t))
+    names = serve_page.standing_notices()
+    for n in names:
+        serve_page.answer_notice(n)
+    seen.update(names)
+    dev = "%s|%d|%d" % (",".join(names), serve_page.settings["tripDays"], serve_page.settings["tripEndUnix"])
+    check(dev == fw, "notices: page-dev %s, firmware %s (days=%d end=%d now=%d)" % (dev, fw, d, end, t))
 serve_page.now = real_now
-check(len(fw_notices) == len(notices) and set(fw_notices) == {"none", "soon", "over"}, "trip notice cases miss a state")
+notice_names = re.findall(r'\{"(\w+)"', (ROOT / "t4rryos/src/logic/Notices.h").read_text())
+js_rows = (ROOT / "portal/js/notices.js").read_text()
+js_rows = re.findall(r"^  (\w+): \{", js_rows[:js_rows.index("function noticeHtml")], re.M)
+texts_src = (ROOT / "portal/js/texts.js").read_text()
+texts_src = texts_src[texts_src.index("\n  notices: {"):]
+text_rows = re.findall(r"^    (\w+): \{", texts_src[:texts_src.index("\n  },")], re.M)
+check(len(fw_notices) == len(notices) and seen == set(notice_names), "notice cases miss one: only %s" % sorted(seen))
+for what, got in (("page-dev", list(serve_page.NOTICES)), ("notices.js", js_rows), ("texts.js", text_rows)):
+    check(got == notice_names, "notices: firmware %s, %s %s" % (notice_names, what, got))
 
 api_src = (ROOT / "t4rryos/src/api/Status.cpp").read_text()
 handler = api_src[api_src.index("void writeStatus"):api_src.index("void writeInfo")]
@@ -169,9 +182,6 @@ console_set = {k: (lo, hi) for k, (lo, hi, _u) in console.SETTINGS_KEYS.items()}
 check(fw_set == console_set, "setting ranges: firmware %s, console %s" % (fw_set, console_set))
 
 from t4diag import fake as demo  # noqa: E402
-fw_trip = tuple(int(re.search(r"\b%s\s*= (\d+);" % n, (ROOT / "t4rryos/src/Config.h").read_text()).group(1))
-                for n in ("TRIP_CHIMES", "TRIP_INTERVAL_MIN"))
-check(fw_trip == (demo.TRIP_CHIMES, demo.TRIP_INTERVAL_MIN), "trip chimes: firmware %s, demo device" % (fw_trip,))
 info_src = api_src[api_src.index("void writeInfo"):]
 fw_info = set(re.findall(r'\bw\.\w+\("(\w+)"', info_src))
 demo_src = (ROOT / "diagnostics/t4diag/fake.py").read_text()
