@@ -131,6 +131,7 @@
   background: var(--card);
 }
 .note.ask p { margin: .5rem 0 0; }
+.note.ask b { font-weight: 600; }
 .ttl {
   display: flex;
   align-items: center;

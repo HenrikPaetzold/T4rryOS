@@ -602,14 +602,14 @@ test("without a trip: the card stays, by the state of charge and what charges", 
     return shown(p).replace(/<\/?b>/g, "");
   };
   let html = await say({ targetPercent: 55 });
-  assert.match(html, /<strong>Einlagerungsmodus<.*nur bis 55 %.*4 Wochen/);
+  assert.match(html, /<strong>Einlagerungsmodus<.*nur bis 55\s%.*4 Wochen/);
   assert.deepEqual(buttons(p).map((b) => b.text), ["Neue Fahrt", "OK"]);
   tap(p, "Neue Fahrt");
   assert.ok(p.el("tripCard").scrolledTo);
   assert.ok(!p.requests.some((r) => r.url === "/api/notice"));
 
   // Not capped, for whatever reason.
-  assert.match(await say({ targetPercent: 100 }), /lädt der Motor die Batterie bis 100 %/);
+  assert.match(await say({ targetPercent: 100 }), /lädt der Motor die Batterie bis 100\s%/);
 
   const low = { socPercent: 31, targetPercent: 55 };
   html = await say(low);

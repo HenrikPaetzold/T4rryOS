@@ -133,12 +133,12 @@ var T = {
     next: "Neue Fahrt"
   },
 
-  // The card without a trip, by the state of charge. Quoted in the Bedienanleitung.
+  // The card without a trip, by the state of charge. Markup allowed. Quoted in the Bedienanleitung.
   parking: {
     title: "Einlagerungsmodus",
     next: "Neue Fahrt",
-    spared: "Keine Fahrt geplant. Der Motor lädt die Batterie nur bis {pct} %, das schont sie.",
-    full: "Keine Fahrt geplant. Solange das Gerät an ist, lädt der Motor die Batterie bis 100 %.",
+    spared: "Keine Fahrt geplant. Der Motor lädt die Batterie nur bis <b>{pct} %</b>, das schont sie.",
+    full: "Keine Fahrt geplant. Solange das Gerät an ist, lädt der Motor die Batterie bis <b>100 %</b>.",
     source: { engine: "Der Motor", shore: "Landstrom", unknown: "Das Ladegerät" },
     charging: "{source} lädt mit {a} A",
     left: ", noch etwa {time}",
@@ -146,8 +146,8 @@ var T = {
     unplugOff: "Vor dem Ausschalten abstecken.",
     unplugRun: "Abstecken und Verbraucher weiterlaufen lassen.",
     saved: "Ladestand gespeichert. Du kannst jetzt ausschalten.",
-    ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und T4rry Life Support (Ein/Aus) abschalten.",
-            "Danach lädt der Motor die Batterie nicht mehr, bis T4rry Life Support wieder an ist."],
+    ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und <b>T4rry Life Support</b> (<b>Ein/Aus</b>) abschalten.",
+            "Danach lädt der Motor die Batterie nicht mehr, bis <b>T4rry Life Support</b> wieder an ist."],
     high: "Der Ladestand der Batterie ist zu hoch für eine Langzeiteinlagerung.",
     run: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch etwa {time}, höchstens {max}. Danach den Ladestand erneut prüfen.",
     runSame: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch höchstens {time}. Danach den Ladestand erneut prüfen.",
