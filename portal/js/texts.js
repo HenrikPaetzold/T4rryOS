@@ -138,7 +138,7 @@ var T = {
   readings: { title: "Anschlüsse" },
 
   trip: {
-    next: "Nächste Fahrt",
+    next: "Neue Fahrt planen",
     running: "Laufende Fahrt",
     left: "noch {time}",
     planned: "{days} geplant",

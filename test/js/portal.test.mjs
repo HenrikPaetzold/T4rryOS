@@ -467,7 +467,7 @@ test("a trip that is over: Neue Fahrt answers too, then leads to the empty trip 
   p.elapse(400);
   await online(p, { notices: "" });
   assert.equal(shown(p), "");
-  assert.equal(p.el("tTitle").textContent, "Nächste Fahrt");
+  assert.equal(p.el("tTitle").textContent, "Neue Fahrt planen");
   assert.equal(p.el("tSave").textContent, "Fahrt starten");
   assert.ok(p.el("tripCard").scrolledTo);
 
@@ -562,7 +562,7 @@ test("a trip ended by hand: the question and the notice", async () => {
   p.elapse(400);
   await online(p, { notices: "tripEnded", tripEndUnix: 1 });
   assert.match(shown(p), /<strong>Die Fahrt ist beendet<.*4 Wochen/);
-  assert.equal(p.el("tTitle").textContent, "Nächste Fahrt");
+  assert.equal(p.el("tTitle").textContent, "Neue Fahrt planen");
   assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "Neue Fahrt"]);
 
   // Not synced it charges to 100 %, so no word of the storage target.
