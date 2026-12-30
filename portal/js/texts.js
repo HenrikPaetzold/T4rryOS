@@ -112,7 +112,7 @@ var T = {
     overText: "Verlängern oder eine neue Fahrt starten. Mit OK bleibt das Gerät an und lädt bis zum Ladeziel fürs Abstellen.",
     off: "Monatelang abgestellt? Ein/Aus am Gerät auf aus. Ausgeschaltet wird der Akku nicht mehr geladen, außer mit Landstrom.",
     ok: "OK",
-    extend: "1 Tag länger",
+    extend: "+ 1 Tag",
     next: "Neue Fahrt"
   },
 

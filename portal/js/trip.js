@@ -81,16 +81,22 @@ function drawTripNote(s) {
   q("ntOff").hidden = q("ntNew").hidden = !over;
 }
 
+// The device stores the trip first, then sets the charge target.
+var TRIP_STORED_MS = 400, TRIP_TARGET_MS = 1200;
 function sendTrip(body, done, failText) {
   post("/api/trip", body).then(function (r) {
-    if (r.ok) {
+    if (!r.ok) {
+      banner(false, t(failText, { err: errText(r.error) }));
+      tick();
+      return;
+    }
+    if (done) banner(true, done);
+    setTimeout(function () {
       tripDirty = false;
       shift = 0;
-      if (done) banner(true, done);
-    } else {
-      banner(false, t(failText, { err: errText(r.error) }));
-    }
-    tick();
+      tick();
+    }, TRIP_STORED_MS);
+    setTimeout(tick, TRIP_TARGET_MS);
   });
 }
 

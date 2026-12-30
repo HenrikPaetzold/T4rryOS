@@ -101,7 +101,13 @@ export function loadPortal() {
     await new Promise((res) => setImmediate(res));
   }
   const run = (code) => vm.runInContext(code, ctx);
-  return { ctx, el, run, requests, respond, fail };
+  // Runs the timers set with exactly this delay.
+  function elapse(ms) {
+    const due = timers.filter((t) => t.ms === ms);
+    for (const t of due) timers.splice(timers.indexOf(t), 1);
+    for (const t of due) t.fn();
+  }
+  return { ctx, el, run, requests, respond, fail, elapse };
 }
 
 // A healthy /api/status reading.

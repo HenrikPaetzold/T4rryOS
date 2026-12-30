@@ -438,6 +438,7 @@ test("a trip about to end: OK sends the same end, extending adds a day", async (
   p.run("ackTrip()");
   assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "endUnix=" + end);
   await p.respond("/api/trip", { ok: true });
+  p.elapse(400);
   await online(p, { ...soon, tripDays: 1, tripNotice: "none" });
   assert.equal(p.el("nTrip").hidden, true);
 
@@ -463,4 +464,24 @@ test("a trip that is over: OK ends it without a question, extending counts from 
   p.run("extendTrip()");
   const end = Number(p.requests.find((r) => r.url === "/api/trip").opts.body.split("=")[1]);
   assert.ok(Math.abs(end - now - 86400) <= 2);
+});
+
+test("+ 1 Tag updates the whole page: trip first, then the charge target", async () => {
+  const p = loadPortal();
+  const now = Math.floor(Date.now() / 1000), end = now + 20 * 3600;
+  await online(p, { tripDays: 3, tripEndUnix: end, tripDaysLeft: 1, tripNotice: "soon", targetPercent: 55 });
+  p.run("extendTrip()");
+  await p.respond("/api/trip", { ok: true });
+  assert.ok(!p.requests.some((r) => r.url === "/api/status"));   // too early: still the old trip
+
+  const longer = { tripDays: 2, tripEndUnix: end + 86400, tripDaysLeft: 2, tripNotice: "none" };
+  p.elapse(400);
+  await online(p, { ...longer, targetPercent: 55 });
+  assert.equal(p.el("nTrip").hidden, true);
+  assert.match(p.el("tLeft").textContent, /^noch 1 Tag /);
+  assert.ok(p.requests.some((r) => r.url === "/api/target?days=2"));
+
+  p.elapse(1200);
+  await online(p, { ...longer, targetPercent: 60 });
+  assert.equal(p.el("active").textContent, "Gerade eingestellt: Ladeziel 60 %");
 });
