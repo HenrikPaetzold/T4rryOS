@@ -57,8 +57,9 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   #text(8.5pt, fill: mute)[Auf einer Fahrt lädt das Gerät von sich aus bis 100 %, wenn
   der Akku 14 Tage nicht voll war.]
 
-  *Fahrzeug monatelang eingelagert?* Dann #hw[Ein/Aus] auf aus, das Gerät braucht
-  selbst etwas Strom. Vor der nächsten langen Reise unbedingt wieder einschalten (es
+  *Der Wagen steht länger als 4 Wochen?* Dann nach der Fahrt auf die Seite schauen. Passt der
+  Ladestand, Hauptschalter und #hw[Ein/Aus] auf aus: Das Gerät braucht selbst etwas Strom.
+  Vor der nächsten Fahrt unbedingt wieder einschalten (es
   meldet sich mit #beep(s, l, s)), *sonst lädt der Motor den Akku nicht.*
 ]
 
@@ -108,8 +109,8 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   #grid(columns: (1fr, 1fr), gutter: 14pt,
     [*Morgen endet die Fahrt* \ #btn2[+ 1 Tag] oder mit #btn2[OK] bestätigen.
      Bei einer Fahrt von nur einem Tag entfällt das.],
-    [*Die Fahrt ist vorbei* \ Mit #btn2[OK] bestätigen oder eine #btn2[Neue Fahrt] planen. Das Gerät bleibt an.
-     Nur bei monatelanger Standzeit #hw[Ein/Aus] auf aus: *Dann wird der Akku nicht mehr geladen*, außer mit Landstrom.],
+    [*Die Fahrt ist vorbei* \ Mit #btn2[OK] bestätigen oder eine #btn2[Neue Fahrt] planen.
+     Die Seite sagt, ob der Ladestand für eine Langzeiteinlagerung passt.],
   )
 ]
 

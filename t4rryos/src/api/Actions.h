@@ -15,7 +15,8 @@ struct ActionResult {
   bool ok() const { return code == 200; }
 };
 
-ActionResult actStartTrip(long days);            // 0 ends the trip
+ActionResult actStartTrip(long days);            // 0 ends the trip, without a notice
+ActionResult actEndTrip();                       // with the notice tripEnded
 ActionResult actMoveTripEnd(uint32_t endUnix);   // needs a valid clock
 ActionResult actAnswerNotice(const char* name);  // ok when it stands no more
 

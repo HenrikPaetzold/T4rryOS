@@ -90,6 +90,9 @@ function sendChange(url, body, done, failText, then) {
   });
 }
 
+// Otherwise the device charges to 100 %.
+function counterTrusted(s) { return s.socValid && s.synced && !s.stale && !s.implausible; }
+
 function saveTrip() {
   var cnt = counting(), body = cnt ? "endUnix=" + pendingEnd() : "days=" + days;
   var n = cnt ? Math.ceil((pendingEnd() - devNow()) / DAY) : days;
@@ -98,5 +101,5 @@ function saveTrip() {
 }
 
 function endTrip() {
-  if (confirm(T.trip.confirmStop)) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
+  if (confirm(T.trip.confirmStop + (counterTrusted(S) ? " " + T.trip.confirmStopTarget : ""))) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
 }

@@ -137,7 +137,8 @@ void handleTarget(WebServer& server) {
 // "days" 0 ends the trip; "endUnix" needs the clock.
 void handleTrip(WebServer& server) {
   if (server.hasArg("days")) {
-    respond(server, actStartTrip(server.arg("days").toInt()));
+    long days = server.arg("days").toInt();
+    respond(server, days == 0 ? actEndTrip() : actStartTrip(days));
   } else if (server.hasArg("endUnix")) {
     respond(server, actMoveTripEnd((uint32_t)strtoul(server.arg("endUnix").c_str(), nullptr, 10)));
   } else {

@@ -63,6 +63,16 @@ ActionResult actStartTrip(long days) {
   });
 }
 
+ActionResult actEndTrip() {
+  ClockState clk = {};
+  bool haveClock = readClock(clk);
+  return updateSettings([&](Settings& s) {
+    s.tripEndUnix = s.tripDays > 0 && haveClock ? clk.unixTime : 0;
+    s.tripDays = 0;
+    return true;
+  });
+}
+
 ActionResult actMoveTripEnd(uint32_t end) {
   ClockState clk = {};
   if (!readClock(clk)) return BAD_REQUEST;

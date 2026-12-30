@@ -55,7 +55,10 @@ SCENARIOS = {
     "clockfar":    "device clock 5 min off: the page sets it, with a banner",
     "tzdiff":      "device time zone differs from the phone's: the page takes the phone's",
     "tripsoon":    "the trip ends within a day: notification with OK",
-    "tripover":    "the trip is over: notification with OK and new trip",
+    "tripover":    "the trip is over, charge right for storage: switch off",
+    "tripfull":    "the trip is over, charge too high for storage: run the loads, for how long",
+    "triplow":     "the trip is over, charge too low for storage: charge first",
+    "tripblind":   "the trip is over, state of charge unknown: the voltage decides",
     "solar":       "hardware2: a solar charger on IO1 and VE.Direct 1, starter battery on IO2, door contact on IO3, horn on IO4",
     "offline":     "status requests fail, as if the phone had left the WiFi",
 }
@@ -133,6 +136,7 @@ NOTICES = read_notices()
 NOTICE_RULES = {
     "tripSoon": (lambda end, t: settings["tripDays"] > 1 and 0 < end - t <= DAY, dict(tripDays=1)),
     "tripOver": (lambda end, t: settings["tripDays"] > 0 and end != 0 and t >= end, dict(tripDays=0, tripEndUnix=0)),
+    "tripEnded": (lambda end, t: settings["tripDays"] == 0 and end != 0, dict(tripDays=0, tripEndUnix=0)),
 }
 
 
@@ -221,7 +225,8 @@ def log_events(*cats):
 
 
 scenario_since = [time.time()]
-TRIPS = {"tripsoon": 23 * 3600, "tripover": -2 * 3600}     # end from now
+TRIPS = {"tripsoon": 23 * 3600, "tripover": -2 * 3600, "tripfull": -2 * 3600,
+         "triplow": -2 * 3600, "tripblind": -2 * 3600}     # end from now
 
 
 def enter(scenario):
@@ -360,6 +365,15 @@ def status(scenario):
     elif scenario == "parked":
         s.update(ignitionOn=False, starterV=None, chargeEnabled=False, blockReason="ignition")
 
+    if TRIPS.get(scenario, 0) < 0:       # parked
+        s.update(ignitionOn=False, starterV=None, currentA=-1.6)
+        if scenario == "tripfull":
+            s.update(socPercent=88.0, remainingAh=88.0, busV=13.31)
+        elif scenario == "triplow":
+            s.update(socPercent=31.0, remainingAh=31.0, busV=13.07)
+        elif scenario == "tripblind":
+            s.update(synced=False, stale=True, socUnknown=True, lastSyncUnix=0, busV=13.19)
+
     s["tripDays"] = settings["tripDays"]
     s["tripEndUnix"] = settings["tripEndUnix"]
     s["tripDaysLeft"] = days_left()
@@ -376,6 +390,8 @@ def status(scenario):
     if (s["targetPercent"] < 100 and usable and s["blockReason"] == "none"
             and s["socPercent"] >= s["targetPercent"]):
         s.update(chargeEnabled=False, blockReason="storage")
+    if TRIPS.get(scenario, 0) < 0 and s["blockReason"] == "none":
+        s.update(chargeEnabled=False, blockReason="ignition")
     track(scenario, s)
 
     daily = s["dailyAh"] or 20.0
@@ -529,8 +545,9 @@ class Handler(BaseHTTPRequestHandler):
                 d = int(arg("days", int))
                 if not 0 <= d <= TRIP_MAX_DAYS:
                     return self._json(400, {"ok": False, "error": "bad request"})
+                ended = t if settings["tripDays"] > 0 else 0        # as actEndTrip
                 settings["tripDays"] = d
-                settings["tripEndUnix"] = t + d * DAY if d > 0 and t else 0
+                settings["tripEndUnix"] = (t and t + d * DAY) if d > 0 else ended
             elif "endUnix" in form:
                 end = int(arg("endUnix", int))
                 if not t or end <= t or end > t + TRIP_MAX_DAYS * DAY:

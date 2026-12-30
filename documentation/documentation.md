@@ -195,7 +195,7 @@ fields and buttons from data attributes; `js/spec.js` is generated from `SETTING
 | `GET /api/readings` | connectors and inputs of hardware2 |
 | `GET /api/target?days=` | charge target for a trip |
 | `GET /api/log`, `/api/log.csv`, `/api/diag.csv` | newest 20 entries (`grp=`), all entries, diagnostics |
-| `POST /api/trip` | `days` (0 ends it) or `endUnix` |
+| `POST /api/trip` | `days` (0 ends it, with a notice) or `endUnix` |
 | `POST /api/notice` | `name`: answers a [notice](#notices) |
 | `POST /api/settings`, `/api/wifi` | with `pin` |
 | `POST /api/action` | `sync`, `clearlog`, `forget`, `wipe` with `pin`; `ackfw` without |
@@ -267,7 +267,17 @@ standing ones in `notices`, separated by commas; `POST /api/notice` answers one.
 | Notice | Stands | An answer |
 |---|---|---|
 | `tripSoon` | a day or less left; not for a trip planned for one day | sets `tripDays` to 1 |
-| `tripOver` | the end has passed; not for a trip ended by hand | ends the trip |
+| `tripOver` | the end has passed | ends the trip |
+| `tripEnded` | ended by hand on the page; no chime; `tripDays` 0 with `tripEndUnix` kept | clears `tripEndUnix` |
+
+After a trip the text goes by the state of charge (`parkingText` in `js/notices.js`):
+
+| State of charge | Text |
+|---|---|
+| storage target ± 15 points | parked for over four weeks: main switch and device off |
+| above | run the loads, for how long: down to the storage target, at most to the lower edge, on the strongest day's use, rounded down. No figure without a trusted counter and measured use |
+| below, at least 35 % | charge first |
+| unknown | below 13.05 V charge first, otherwise switch off; while charging or without a reading: look again |
 
 It stops chiming when its count is used up, after a press, or once answered. A chime held back does
 not count, a fault's chime of the same pattern does. `faults intervalMin` shortens the interval if

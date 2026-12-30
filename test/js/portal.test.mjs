@@ -457,7 +457,7 @@ test("a trip that is over: Neue Fahrt answers too, then leads to the empty trip 
   const over = { tripDays: 3, tripEndUnix: now - 3 * 86400, notices: "tripOver" };
   p.ctx.confirm = () => { throw new Error("asked"); };
   await online(p, over);
-  assert.match(shown(p), /<strong>Die Fahrt ist vorbei<.*nicht mehr geladen/);
+  assert.match(shown(p), /<strong>Die Fahrt ist vorbei<.*Hauptschalter/);
   assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "Neue Fahrt"]);
 
   tap(p, "Neue Fahrt");
@@ -509,4 +509,77 @@ test("+ 1 Tag updates the whole page: trip first, then the charge target", async
   p.elapse(1200);
   await online(p, { ...longer, targetPercent: 60 });
   assert.equal(p.el("active").textContent, "Gerade eingestellt: Ladeziel 60 %");
+});
+
+test("after a trip the notice goes by the state of charge", async () => {
+  const p = loadPortal();
+  const say = (over) => {
+    p.ctx.given = status({ notices: "tripOver", ...over });
+    return p.run("parkingText(given).join(' ')");
+  };
+  for (const soc of [40, 55, 70]) assert.match(say({ socPercent: soc }), /4 Wochen.*Hauptschalter.*Life Support/);
+  assert.match(say({ socPercent: 39.9 }), /zu niedrig.*Motor oder Landstrom/);
+  assert.match(say({ socPercent: 88 }), /zu hoch.*noch etwa 2 Tage, höchstens 3 Tage\./);
+  assert.match(say({ socPercent: 100 }), /noch etwa 3 Tage, höchstens 4 Tage\./);
+  assert.match(say({ socPercent: 71, dailyAh: 30 }), /noch etwa 12 Stunden, höchstens 1 Tag\./);
+  assert.match(say({ socPercent: 71, dailyAh: 16 }), /noch höchstens 1 Tag\./);
+  // The range follows the storage target, the floor stays.
+  assert.match(say({ socPercent: 38, storagePct: 40 }), /4 Wochen/);
+  assert.match(say({ socPercent: 34, storagePct: 40 }), /zu niedrig/);
+  // No number without a trusted counter and measured use.
+  for (const over of [{ stale: true }, { synced: false }, { implausible: true }, { dailySource: "fallback" },
+                      { dailySource: "manual" }, { dailyAh: 0 }]) {
+    assert.match(say({ socPercent: 88, ...over }), /zu hoch.*Kühlbox\. Morgen/);
+  }
+  const blind = { socUnknown: true, synced: false, stale: true };
+  assert.match(say({ ...blind, busV: 13.04 }), /zu niedrig/);
+  assert.match(say({ ...blind, busV: 13.05 }), /4 Wochen/);
+  assert.match(say({ ...blind, busV: 13.9, currentA: 20 }), /nicht bekannt/);
+  assert.match(say({ socValid: false, busV: null, currentA: null }), /nicht bekannt/);
+});
+
+test("running the loads for the time given never leaves the charge too low", async () => {
+  const p = loadPortal();
+  const days = (x) => { const [, n, u] = x.match(/(\d+) (Tag|Stunde)/); return u === "Tag" ? +n : n / 24; };
+  for (let soc = 71; soc <= 100; soc++) for (const storagePct of [40, 55, 80]) for (const dailyAh of [3, 14.2, 40, 90]) {
+    if (soc <= storagePct + 15) continue;
+    p.ctx.given = status({ socPercent: soc, storagePct, dailyAh });
+    const said = p.run("parkingText(given)[1]").match(/noch (?:etwa|höchstens) (.*?)(?:, höchstens (.*?))?\./);
+    const last = said[2] || said[1];
+    assert.ok(soc - days(last) * dailyAh >= Math.max(35, storagePct - 15) - 1e-6, [soc, storagePct, dailyAh, last].join());
+  }
+});
+
+test("a trip ended by hand: the question and the notice", async () => {
+  const p = loadPortal();
+  const asked = [];
+  p.ctx.confirm = (q) => { asked.push(q); return true; };
+  const trip = { tripDays: 3, tripEndUnix: Math.floor(Date.now() / 1000) + 2 * 86400, tripDaysLeft: 2 };
+  await online(p, trip);
+  p.run("endTrip()");
+  assert.equal(p.requests.find((r) => r.url === "/api/trip").opts.body, "days=0");
+  await p.respond("/api/trip", { ok: true });
+  p.elapse(400);
+  await online(p, { notices: "tripEnded", tripEndUnix: 1 });
+  assert.match(shown(p), /<strong>Die Fahrt ist beendet<.*4 Wochen/);
+  assert.equal(p.el("tTitle").textContent, "Nächste Fahrt");
+  assert.deepEqual(buttons(p).map((b) => b.text), ["OK", "Neue Fahrt"]);
+
+  // Not synced it charges to 100 %, so no word of the storage target.
+  p.run("tick()");
+  await online(p, { ...trip, synced: false, notices: "tripSoon" });
+  assert.doesNotMatch(shown(p), /Ladeziel/);
+  p.run("endTrip()");
+  assert.match(asked[0], /Ladeziel/);
+  assert.equal(asked[1], "Fahrt jetzt beenden?");
+});
+
+test("after a trip no second notice asks for a full charge", async () => {
+  const p = loadPortal();
+  const blind = { socUnknown: true, synced: false, stale: true };
+  await online(p, { ...blind, notices: "tripOver" });
+  assert.equal(p.el("nEst").hidden, true);
+  p.run("tick()");
+  await online(p, { ...blind, notices: "" });
+  assert.equal(p.el("nEst").hidden, false);
 });

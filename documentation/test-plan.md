@@ -135,7 +135,7 @@ a meter. First steps 1–24 of the [commissioning](hardware.md#commissioning).
 | T3.44 | hardware2, `loads` in `[io]`, shunt, lab supply on the battery terminals, below 5 A: a restart; 0.2 V above the cutoff for a minute; then 13.3 V for 5 min | `io`: off for at most 40 s, then on; off; on | bench |
 | T3.45 | hardware2 image with `vedirect1 = victron`, test build, `GPIO8` to `GPIO9` on the bare Pico: `fault vedirect 5` | `readings`: 13.24 V, 6.4 A, 87 W, *Bulk*; gone 10 s after the last block | bench |
 | T3.46 | Shunt, lab supply on the battery terminals, below 5 A, portal off, `feature faults intervalMin 1`: 0.2 V above the cutoff for a minute; short press; then above 0.5 A into the battery. In the van: down to the reserve, once `SYNCED`, once estimated | `— ·` at once, then every minute; the press only opens the portal; silent while charging; sounds at the reserve | bench, van |
-| T3.47 | Trip notices, no other fault, `feature faults intervalMin 1`: less than a day left, OK on the page; trip over, short press after the first chime; trip over in quiet hours, then quiet hours off | notification gone after OK; the press opens the portal and ends the chimes, the notification stays; two held back, then three heard, then none | bench |
+| T3.47 | Trip notices, no other fault, `feature faults intervalMin 1`: less than a day left, OK on the page; trip over, short press after the first chime; trip over in quiet hours, then quiet hours off; a trip ended with *Fahrt beenden* | notification gone after OK; the press opens the portal and ends the chimes, the notification stays; two held back, then three heard, then none; ended by hand: notification without a chime, its text fits the state of charge | bench |
 
 ## L4 Environment
 

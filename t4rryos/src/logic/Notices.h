@@ -18,12 +18,14 @@ struct Notice {
 
 bool tripSoon(const Settings& s, uint32_t nowUnix);
 bool tripOver(const Settings& s, uint32_t nowUnix);
+bool tripEnded(const Settings& s, uint32_t nowUnix);
 void tripSoonAnswer(Settings& s);
 void tripOverAnswer(Settings& s);
 
 const Notice NOTICES[] = {
   {"tripSoon", Chime::FaultStanding, 3, 30, tripSoon, tripSoonAnswer},
   {"tripOver", Chime::FaultStanding, 3, 30, tripOver, tripOverAnswer},
+  {"tripEnded", Chime::FaultStanding, 0, 0, tripEnded, tripOverAnswer},
 };
 const int NOTICE_COUNT = sizeof(NOTICES) / sizeof(NOTICES[0]);
 const size_t NOTICE_NAMES_LEN = 64;

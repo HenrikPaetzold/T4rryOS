@@ -70,7 +70,8 @@ function drawStatus(s) {
   q("nBp").hidden = !s.bpWarning;
   q("nBp").textContent = T.notice.lowBattery;
   q("nImp").hidden = !s.implausible;
-  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible);
+  // "Charge to 100 %" would contradict parkingText.
+  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible) || /tripOver|tripEnded/.test(s.notices);
   q("nEst").textContent = s.socUnknown ? T.notice.unknown : T.notice.estimated;
 
   q("clk").textContent = s.clockValid ? new Date(s.unixTime * 1000).toLocaleString("de-DE") : T.settings.clockUnset;

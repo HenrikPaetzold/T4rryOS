@@ -109,15 +109,30 @@ var T = {
     tripSoon: {
       title: "Morgen endet die Fahrt",
       today: "Heute endet die Fahrt",
-      text: ["Danach lädt der Akku nur noch bis zum Ladeziel fürs Abstellen."],
+      text: "Danach lädt die Batterie nur noch bis zum Ladeziel fürs Abstellen.",
       extend: "+ 1 Tag"
     },
     tripOver: {
       title: "Die Fahrt ist vorbei",
-      text: ["Der Akku lädt jetzt nur noch bis zum Ladeziel fürs Abstellen.",
-             "Monatelang abgestellt? Ein/Aus am Gerät auf aus. Ausgeschaltet wird der Akku nicht mehr geladen, außer mit Landstrom."],
+      next: "Neue Fahrt"
+    },
+    tripEnded: {
+      title: "Die Fahrt ist beendet",
       next: "Neue Fahrt"
     }
+  },
+
+  // After a trip, by the state of charge. Quoted in the Bedienanleitung.
+  parking: {
+    ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und Life Support (Ein/Aus) abschalten.",
+            "Danach lädt der Motor die Batterie nicht mehr, bis Life Support wieder an ist."],
+    high: "Der Ladestand der Batterie ist zu hoch für eine Langzeiteinlagerung.",
+    run: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch etwa {time}, höchstens {max}. Dann hier nachsehen.",
+    runSame: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox: noch höchstens {time}. Dann hier nachsehen.",
+    runOpen: "Gerät anlassen und Verbraucher weiterlaufen lassen, zum Beispiel die Kühlbox. Morgen hier wieder nachsehen.",
+    low: ["Der Ladestand der Batterie ist zu niedrig für eine Langzeiteinlagerung.",
+          "Gerät anlassen und erst mit Motor oder Landstrom laden."],
+    unknown: ["Der Ladestand der Batterie ist gerade nicht bekannt. Vor einer Langzeiteinlagerung hier noch einmal nachsehen."]
   },
 
   readings: { title: "Anschlüsse" },
@@ -138,7 +153,8 @@ var T = {
     stop: "Fahrt beenden",
     active: "Gerade eingestellt: Ladeziel {pct} %",
     confirmLong: "Das ist sehr lang. Wirklich eine Fahrt über {days} planen?",
-    confirmStop: "Fahrt jetzt beenden? Danach lädt der Akku nur noch bis zum Ladeziel fürs Abstellen.",
+    confirmStop: "Fahrt jetzt beenden?",
+    confirmStopTarget: "Danach lädt der Akku nur noch bis zum Ladeziel fürs Abstellen.",
     started: "Fahrt gestartet. Gute Reise!",
     changed: "Fahrt geändert",
     stopped: "Fahrt beendet",
@@ -295,6 +311,8 @@ var T = {
   unit: {
     day: "{n} Tag",
     days: "{n} Tage",
+    hour: "{n} Stunde",
+    hours: "{n} Stunden",
     daysHours: "{days} {h} Std",
     hoursMinutes: "{h} Std {m} Min",
     minutes: "{m} Min",

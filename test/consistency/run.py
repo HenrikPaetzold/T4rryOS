@@ -92,6 +92,8 @@ texts_src = (ROOT / "portal/js/texts.js").read_text()
 texts_src = texts_src[texts_src.index("\n  notices: {"):]
 text_rows = re.findall(r"^    (\w+): \{", texts_src[:texts_src.index("\n  },")], re.M)
 check(len(fw_notices) == len(notices) and seen == set(notice_names), "notice cases miss one: only %s" % sorted(seen))
+low_v = re.search(r"OCV_TRUST_LOW_V\s*= ([\d.]+)f", (ROOT / "t4rryos/src/Config.h").read_text()).group(1)
+check("PARK_LOW_V = %s;" % low_v in (ROOT / "portal/js/notices.js").read_text(), "PARK_LOW_V is not OCV_TRUST_LOW_V")
 for what, got in (("page-dev", list(serve_page.NOTICES)), ("notices.js", js_rows), ("texts.js", text_rows)):
     check(got == notice_names, "notices: firmware %s, %s %s" % (notice_names, what, got))
 

@@ -11,6 +11,9 @@ void tripSoonAnswer(Settings& s) { s.tripDays = 1; }
 bool tripOver(const Settings& s, uint32_t nowUnix) {
   return s.tripDays > 0 && s.tripEndUnix != 0 && nowUnix >= s.tripEndUnix;
 }
+// By hand on the page: actEndTrip keeps the time until the answer.
+bool tripEnded(const Settings& s, uint32_t) { return s.tripDays == 0 && s.tripEndUnix != 0; }
+
 void tripOverAnswer(Settings& s) {
   s.tripDays = 0;
   s.tripEndUnix = 0;

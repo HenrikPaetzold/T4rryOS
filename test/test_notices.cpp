@@ -74,6 +74,14 @@ int main() {
     CHECK(names(s, T0 + 3600) == "tripOver");
     noticeByName("tripOver")->answer(s);
     CHECK(names(s, T0 + 3600) == "" && s.tripDays == 0);
+    // Ended by hand: stands without a chime until answered.
+    s = trip(0, T0);
+    CHECK(names(s, T0) == "tripEnded" && names(s, 0) == "");
+    NoticeChimes c;
+    c.update(s, T0);
+    CHECK(c.due(0, 60) == Chime::Count && !c.sounding());
+    noticeByName("tripEnded")->answer(s);
+    CHECK(names(s, T0) == "");
   }
 
   const Settings soon = trip(3, T0 + 3600);
