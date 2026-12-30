@@ -1,14 +1,25 @@
 // One row per row of NOTICES in logic/Notices.h, which decides when it stands and how it chimes.
 // Texts: T.notices.<name>. title: key of another title; text: the paragraphs.
-// The first button sits beside the title.
+// The first button sits beside the title, with `choice` all below the text.
 // Every button answers the notice, then runs `then`; `run` replaces the answer.
 var NOTICES = {
+  poweredOn: {
+    choice: true,
+    text: function (s) {
+      var x = T.notices.poweredOn, first = [];
+      if (s.offDays >= 1) first.push(t(x.off, { days: dayWord(s.offDays) }));
+      if (s.socValid && !counterTrusted(s)) first.push(x.full);
+      return (first.length ? [first.join(" ")] : []).concat(x.text);
+    },
+    buttons: [{ text: "plan", then: showTripCard }, { text: "park" }]
+  },
+  unplugShore: { text: function () { return [T.notices.unplugShore.text]; }, buttons: [{ text: "ok" }] },
   tripSoon: {
     title: function (s) {
       var day = function (unix) { return new Date(unix * 1000).toDateString(); };
       return day(s.unixTime) === day(s.tripEndUnix) ? "today" : "title";
     },
-    text: function (s) { return counterTrusted(s) ? [T.notices.tripSoon.text] : []; },
+    text: function (s) { return s.capping && counterTrusted(s) ? [T.notices.tripSoon.text] : []; },
     buttons: [
       { text: "ok" },
       { text: "extend", run: function () {
@@ -16,10 +27,11 @@ var NOTICES = {
       } }
     ]
   },
-  tripOver: { text: parkingText, buttons: [{ text: "ok" }, { text: "next", then: showTripCard }] },
-  tripEnded: { text: parkingText, buttons: [{ text: "ok" }, { text: "next", then: showTripCard }] }
+  tripOver: { choice: true, text: afterTrip, buttons: [{ text: "park" }, { text: "next", then: showTripCard }] },
+  tripEnded: { choice: true, text: afterTrip, buttons: [{ text: "park" }, { text: "next", then: showTripCard }] }
 };
 
+function afterTrip() { return [T.notices.afterTrip]; }
 function showTripCard() { q("tripCard").scrollIntoView({ behavior: "smooth", block: "center" }); }
 
 // Off for months: the storage target give or take PARK_BAND, never below PARK_MIN.
@@ -47,21 +59,64 @@ function runTime(d) {
   return t(h === 1 ? T.unit.hour : T.unit.hours, { n: h });
 }
 
+// "Landstrom lädt mit 15 A, noch etwa 1 Std 35 Min." Empty while not charging.
+function chargingText(s) {
+  if (!s.chargeSource || s.chargeSource === "none") return "";
+  var x = T.parking;
+  return t(x.charging, { source: x.source[s.chargeSource] || x.source.unknown, a: Math.round(s.currentA) }) +
+    (s.chargeLeftMin > 0 ? t(x.left, { time: chargeTime(s.chargeLeftMin) }) : "") + ".";
+}
+
+// Rounded up to 5 minutes.
+function chargeTime(min) {
+  var m = Math.ceil(min / 5) * 5;
+  return m % 60 || m >= 1440 ? span(m * 60) : t(m === 60 ? T.unit.hour : T.unit.hours, { n: m / 60 });
+}
+
+// Without a trip, until one starts. No notice of the firmware: nothing to answer, no chime.
+var chargeSaved = false;
+function parkedHtml(s) {
+  var x = T.parking, text = parkingText(s), ready = text === x.ready, shore = s.chargeSource === "shore";
+  var now = chargingText(s), lines = [s.targetPercent < 100 ? t(x.spared, { pct: Math.round(s.storagePct) }) : x.full];
+  if (text === x.low && now) lines.push(x.low[0], now + " " + x.keepOn);
+  else if (text[0] === x.high && shore) lines.push(x.high, now + " " + x.unplugRun);
+  else lines = lines.concat(now ? [now + (ready && shore ? " " + x.unplugOff : "")] : [], text);
+  if (!ready) chargeSaved = false;
+  if (chargeSaved) lines.push("<b>" + x.saved + "</b>");
+  return noteHtml(x.title, '<button onclick="showTripCard()">' + x.next + "</button>", lines,
+    ready && !chargeSaved ? '<button class="p" onclick="saveCharge()">' + T.notices.ok + "</button>" : "");
+}
+
+function saveCharge() {
+  post("/api/action", "do=save").then(function (r) {
+    chargeSaved = r.ok;
+    if (!r.ok) banner(false, t(T.banner.failed, { err: errText(r.error) }));
+    drawNotices(S);
+  });
+}
+
+function noteHtml(title, beside, lines, below) {
+  return '<div class="note ask"><div class="ttl"><strong>' + title + "</strong>" + beside + "</div>" +
+    lines.map(function (p) { return "<p>" + p + "</p>"; }).join("") +
+    (below ? '<div class="acts">' + below + "</div>" : "") + "</div>";
+}
+
 function noticeHtml(name, s) {
   var n = NOTICES[name], x = T.notices[name];
   var btns = n.buttons.map(function (b, i) {
     return "<button" + (i ? "" : ' class="p"') + " onclick=\"tapNotice('" + name + "'," + i + ')">' +
       (x[b.text] || T.notices[b.text]) + "</button>";
   });
-  return '<div class="note ask"><div class="ttl"><strong>' + x[n.title ? n.title(s) : "title"] + "</strong>" +
-    (btns[0] || "") + "</div>" + n.text(s).map(function (p) { return "<p>" + p + "</p>"; }).join("") +
-    (btns.length > 1 ? '<div class="acts">' + btns.slice(1).join("") + "</div>" : "") + "</div>";
+  var beside = n.choice ? "" : btns.shift();
+  return noteHtml(x[n.title ? n.title(s) : "title"], beside, n.text(s), btns.join(""));
 }
 
 var noticesShown = "";
 function drawNotices(s) {
-  var html = (s.notices || "").split(",").filter(function (n) { return NOTICES[n]; })
-    .map(function (n) { return noticeHtml(n, s); }).join("");
+  var names = (s.notices || "").split(",").filter(function (n) { return NOTICES[n]; });
+  var html = names.map(function (n) { return noticeHtml(n, s); }).join("");
+  // First the choice, then the card.
+  if (!running() && !names.some(function (n) { return NOTICES[n].choice; })) html += parkedHtml(s);
   if (html !== noticesShown) q("notices").innerHTML = noticesShown = html;
 }
 

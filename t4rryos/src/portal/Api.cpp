@@ -213,6 +213,7 @@ struct PortalAction {
 const PortalAction ACTIONS[] = {
   {"sync", true, false, actCheckedSync},
   {"full", false, false, actForceFull},
+  {"save", false, false, actSaveCharge},
   {"ackfw", false, false, actAckFirmwareAlarm},
   {"forget", true, false, actForgetLearned},
   {"clearlog", true, true, clearLog},

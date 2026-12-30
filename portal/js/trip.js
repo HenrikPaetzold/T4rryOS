@@ -101,5 +101,5 @@ function saveTrip() {
 }
 
 function endTrip() {
-  if (confirm(T.trip.confirmStop + (counterTrusted(S) ? " " + T.trip.confirmStopTarget : ""))) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
+  if (confirm(T.trip.confirmStop + (S.capping && counterTrusted(S) ? " " + T.trip.confirmStopTarget : ""))) sendChange("/api/trip", "days=0", T.trip.stopped, T.trip.notStopped);
 }

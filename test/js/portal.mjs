@@ -119,7 +119,7 @@ export function status(over = {}) {
     busV: 13.24, currentA: -4.2, tempC: 18.5, tempValid: true, chargeEnabled: true,
     blockReason: "none", waitRemainingS: 0, chargeWhileCritical: false, bypassClosed: false,
     bpWarning: false, implausible: false, targetPercent: 63, tripDays: 0, tripEndUnix: 0,
-    tripDaysLeft: 0, notices: "", pinSet: false, capacityAh: 100, dailyAh: 14.2, dailySource: "measured",
+    tripDaysLeft: 0, notices: "", offDays: 0, capping: true, chargeSource: "none", chargeLeftMin: 0, pinSet: false, capacityAh: 100, dailyAh: 14.2, dailySource: "measured",
     reservePct: 20, storagePct: 55, manualDailyAh: 0, bpCutoffV: 11.8,
     quietOn: false, quietFromHour: 21, quietToHour: 6,
     logClear: "idle",

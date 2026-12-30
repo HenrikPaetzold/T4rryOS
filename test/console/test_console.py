@@ -163,13 +163,14 @@ class TripChimes(unittest.TestCase):
         import serve_page
         from t4diag import fake
         self.fake, self.page = fake, serve_page
-        self.kept = dict(serve_page.settings)
+        self.kept, self.facts = dict(serve_page.settings), dict(serve_page.facts)
         self.got, self.t = [], 1000.0
         self.dev = fake.FakeDevice("normal")
         self.dev.attach(lambda line: self.got.append(json.loads(line[2:])["muted"]))
 
     def tearDown(self):
         self.page.settings.update(self.kept)
+        self.page.facts.update(self.facts)
 
     def minutes(self, n):
         from unittest import mock
@@ -186,6 +187,14 @@ class TripChimes(unittest.TestCase):
         self.assertEqual(self.minutes(300), [False])
         self.dev.set_scenario("tripover")
         self.assertEqual(self.minutes(300), [False] * 3)
+
+    def test_back_on_and_unplug(self):
+        self.dev.set_scenario("poweron")
+        self.assertEqual(self.minutes(300), [False] * 3)
+        self.dev.set_scenario("unplug")
+        self.assertEqual(self.minutes(31), [False] * 2)
+        self.page.answer_notice("unplugShore")
+        self.assertEqual(self.minutes(300), [])
 
     def test_held_back_does_not_count_and_the_reserve_goes_on(self):
         self.dev.features["faultReminder"] = False

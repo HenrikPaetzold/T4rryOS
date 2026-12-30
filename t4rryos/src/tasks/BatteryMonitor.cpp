@@ -146,6 +146,9 @@ void BatteryTask(void* pvParameters) {
   FaultAck faultAck;
   LowBattery lowBattery;
   NoticeChimes noticeChimes;
+  UnplugShore unplug;
+  NoticeFacts facts;
+  facts.poweredOn = System::resetCause() == ResetCause::Power;
 
   bool syncToReport = false;
   float lastPersistedPercent = -1000.0f;
@@ -181,6 +184,7 @@ void BatteryTask(void* pvParameters) {
     if (socLoadPending) {
       SocPersistRequest loaded;
       if (xQueueReceive(socLoadQueue, &loaded, 0) == pdTRUE) {
+        if (facts.poweredOn) facts.offDays = (int)loaded.elapsedDays;
         int32_t unused = ((SocSave)loaded.handoff == SocSave::Plain ? 1 : 0) |
                          (loaded.sameChain ? 0 : 2) | (inaKept ? 0 : 4) | (inaOk ? 0 : 8);
         if (loaded.valid && inaOk &&
@@ -413,6 +417,13 @@ void BatteryTask(void* pvParameters) {
       daysSinceSync = (int)((clock.unixTime - learned.lastSyncUnix) / 86400UL);
     }
 
+    ChargeFeed feed;
+    feed.currentA = sample.valid ? current : NAN;
+    feed.ignitionSensed = IGN_SENSE_INSTALLED && haveControl;
+    feed.ignitionOn = control.ignitionOn;
+    feed.bypassClosed = bypassClosed;
+    for (IoRole r : IO_ROLES) feed.otherCharger |= BOARD_REV == 2 && r == IoRole::ChargeOther;
+
     BatteryState state;
     state.busVoltage = inaOk ? busVoltage : NAN;
     state.current = inaOk ? current : NAN;
@@ -428,6 +439,7 @@ void BatteryTask(void* pvParameters) {
     state.implausible = result.implausible;
     state.daysSinceFullSync = daysSinceSync;
     state.todayAh = learned.dayAh;
+    state.chargeSource = chargeSource(feed).name;
     state.driftDays = interval.open ? (float)(interval.seconds / 86400.0) : -1.0f;
 
     xQueueOverwrite(batteryStateQueue, &state);
@@ -502,8 +514,30 @@ void BatteryTask(void* pvParameters) {
 
     Chime heard;
     while (xQueueReceive(chimeHeardQueue, &heard, 0) == pdTRUE) noticeChimes.heard(heard);
+    uint8_t answered;
+    while (xQueueReceive(noticeAnswerQueue, &answered, 0) == pdTRUE) {
+      Settings unused;
+      NOTICES[answered].answer(unused, facts);
+    }
+    if (unplug.standing() && !facts.unplugShore) unplug.answer();
+    bool parked = haveCfg && clock.valid && !tripRunning(cfg.settings, clock.unixTime);
+    if (haveCfg && clock.valid && !parked) facts.poweredOn = false;
+    if (haveCfg && clock.valid && sample.valid) {
+      UnplugInput in;
+      in.parked = parked;
+      in.trusted = result.synced && !result.estimateStale && !result.implausible;
+      in.ignitionOn = feed.ignitionOn;
+      in.onShore = feedsShore(feed) && !feedsNone(feed);
+      in.currentA = current;
+      in.socPercent = result.socPercent;
+      in.goalPercent = cfg.settings.storageTargetPercent;
+      unplug.update(in, now);
+    }
+    facts.unplugShore = unplug.standing();
+    facts.nowUnix = clock.valid ? clock.unixTime : 0;
+    xQueueOverwrite(noticeFactsQueue, &facts);
     // One failed clock read must not start the count over.
-    if (haveCfg && clock.valid) noticeChimes.update(cfg.settings, clock.unixTime);
+    if (haveCfg && clock.valid) noticeChimes.update(cfg.settings, facts);
 
     // Only what the page asks the user to act on.
     uint8_t faults = 0;

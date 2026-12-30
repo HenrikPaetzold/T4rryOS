@@ -6,11 +6,13 @@
 #include <semphr.h>
 
 #include "Settings.h"
+#include "logic/ChargeSource.h"
 #include "logic/ChimePattern.h"
 #include "logic/ClearGate.h"
 #include "logic/EventCategory.h"
 #include "logic/Features.h"
 #include "logic/IoRoles.h"
+#include "logic/Notices.h"
 
 enum class BlockReason : uint8_t {
   None = 0, Cold, Hot, Sensor, Delay, MinOff, Storage, Ignition,
@@ -51,6 +53,7 @@ struct BatteryState {
   int   daysSinceFullSync;    // 0 without a clock
   float todayAh;
   float driftDays;            // < 0 = none open
+  const char* chargeSource;   // a name in CHARGE_SOURCES
 };
 
 inline LearnedState withToday(LearnedState l, const BatteryState& b) {
@@ -206,6 +209,8 @@ extern QueueHandle_t firmwareAlarmQueue;   // bool
 extern QueueHandle_t faultPendingQueue;    // bool: a press acknowledges and opens the portal
 extern QueueHandle_t faultAckQueue;        // bool: pressed
 extern QueueHandle_t chimeHeardQueue;      // Chime of a notice, sounded and not held back
+extern QueueHandle_t noticeFactsQueue;     // NoticeFacts; the readers add the time
+extern QueueHandle_t noticeAnswerQueue;    // uint8_t, row of NOTICES
 extern QueueHandle_t logCriticalQueue;     // bool
 
 extern QueueHandle_t logClearGateQueue;

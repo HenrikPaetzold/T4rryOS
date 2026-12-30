@@ -350,6 +350,7 @@ class FakeDevice:
             s["tripDays"] = serve_page.days_left()
         else:
             raise _Refused(400, "usage: trip <days> | end <unix>")
+        serve_page.facts["poweredOn"] = False
         self._ok(ident)
 
     def cmd_set(self, ident, args):

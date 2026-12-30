@@ -12,7 +12,7 @@ function showSoc(v, prefix) {
 
 function drawPill() {
   var s = S, a = s.currentA, charging = false;
-  var st = t(T.pill[s.blockReason] || "–",
+  var st = t(T.pill[s.blockReason === "storage" && !running() ? "parked" : s.blockReason] || "–",
              { s: Math.max(0, s.waitRemainingS - Math.floor((Date.now() - fetchedAt) / 1000)) });
   if (s.blockReason === "none" && a != null) {
     charging = a > 0.5;   // above noise and float trickle
@@ -70,8 +70,8 @@ function drawStatus(s) {
   q("nBp").hidden = !s.bpWarning;
   q("nBp").textContent = T.notice.lowBattery;
   q("nImp").hidden = !s.implausible;
-  // "Charge to 100 %" would contradict parkingText.
-  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible) || /tripOver|tripEnded/.test(s.notices);
+  // Without a trip the parked card says it.
+  q("nEst").hidden = !(s.socValid && s.stale && !s.implausible) || !running();
   q("nEst").textContent = s.socUnknown ? T.notice.unknown : T.notice.estimated;
 
   q("clk").textContent = s.clockValid ? new Date(s.unixTime * 1000).toLocaleString("de-DE") : T.settings.clockUnset;

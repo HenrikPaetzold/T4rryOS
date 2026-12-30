@@ -84,6 +84,7 @@ var T = {
     delay: "Temperatur passt, Laden startet in {s} s",
     minoff: "Ladepause, noch {s} s",
     storage: "Ladeziel erreicht, Laden pausiert",
+    parked: "Batterie wird geschont, Laden pausiert",
     ignition: "Laden pausiert: Zündung aus",
     flowing: " · lädt",
     notFlowing: " · kein Ladestrom"
@@ -106,24 +107,44 @@ var T = {
   // By name, see js/notices.js. Quoted in the Bedienanleitung.
   notices: {
     ok: "OK",
+    poweredOn: {
+      title: "Willkommen zurück",
+      off: "{days} abgeschaltet.",
+      full: "Beim Fahren lädt die Batterie jetzt einmal voll, damit die Anzeige wieder stimmt.",
+      text: "Wie lange fährst du? Auch einen Tag bitte einstellen.",
+      plan: "Fahrt planen",
+      park: "Weiter einlagern"
+    },
+    unplugShore: {
+      title: "Landstrom abstecken",
+      text: "Die Batterie ist voll genug zum Einlagern. Landstrom lädt sie sonst bis 100 %."
+    },
     tripSoon: {
       title: "Morgen endet die Fahrt",
       today: "Heute endet die Fahrt",
       text: "Danach lädt die Batterie nur noch bis zum Ladeziel fürs Abstellen.",
       extend: "+ 1 Tag"
     },
-    tripOver: {
-      title: "Die Fahrt ist vorbei",
-      next: "Neue Fahrt"
-    },
-    tripEnded: {
-      title: "Die Fahrt ist beendet",
-      next: "Neue Fahrt"
-    }
+    tripOver: { title: "Die Fahrt ist vorbei" },
+    tripEnded: { title: "Die Fahrt ist beendet" },
+    afterTrip: "Den Wagen jetzt abstellen oder gleich weiterfahren?",
+    park: "Einlagern",
+    next: "Neue Fahrt"
   },
 
-  // After a trip, by the state of charge. Quoted in the Bedienanleitung.
+  // The card without a trip, by the state of charge. Quoted in the Bedienanleitung.
   parking: {
+    title: "Einlagerungsmodus",
+    next: "Neue Fahrt",
+    spared: "Keine Fahrt geplant. Die Batterie lädt nur bis {pct} %, das schont sie.",
+    full: "Keine Fahrt geplant. Solange das Gerät an ist, lädt der Motor die Batterie bis 100 %.",
+    source: { engine: "Der Motor", shore: "Landstrom", unknown: "Das Ladegerät" },
+    charging: "{source} lädt mit {a} A",
+    left: ", noch etwa {time}",
+    keepOn: "Gerät so lange anlassen.",
+    unplugOff: "Vor dem Ausschalten abstecken.",
+    unplugRun: "Abstecken und Verbraucher weiterlaufen lassen.",
+    saved: "Ladestand gespeichert. Du kannst jetzt ausschalten.",
     ready: ["Steht der Wagen länger als 4 Wochen? Dann für die Langzeiteinlagerung jetzt den Hauptschalter ausschalten und T4rry Life Support (Ein/Aus) abschalten.",
             "Danach lädt der Motor die Batterie nicht mehr, bis T4rry Life Support wieder an ist."],
     high: "Der Ladestand der Batterie ist zu hoch für eine Langzeiteinlagerung.",

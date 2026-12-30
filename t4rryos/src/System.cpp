@@ -40,6 +40,8 @@ QueueHandle_t firmwareAlarmQueue;
 QueueHandle_t faultPendingQueue;
 QueueHandle_t faultAckQueue;
 QueueHandle_t chimeHeardQueue;
+QueueHandle_t noticeFactsQueue;
+QueueHandle_t noticeAnswerQueue;
 QueueHandle_t logCriticalQueue;
 QueueHandle_t logClearGateQueue;
 QueueHandle_t chirpQueue;
@@ -213,6 +215,8 @@ void init() {
   faultPendingQueue   = xQueueCreate(1, sizeof(bool));
   faultAckQueue       = xQueueCreate(1, sizeof(bool));
   chimeHeardQueue     = xQueueCreate(4, sizeof(Chime));
+  noticeFactsQueue    = xQueueCreate(1, sizeof(NoticeFacts));
+  noticeAnswerQueue   = xQueueCreate(4, sizeof(uint8_t));
   logCriticalQueue    = xQueueCreate(1, sizeof(bool));
   logClearGateQueue   = xQueueCreate(1, sizeof(LogClearGate));
   chirpQueue          = xQueueCreate(6, sizeof(ChirpRequest));

@@ -447,7 +447,7 @@ class Bench:
         if not self.clock_ok("T2.20"):
             return
         s = self.req("status").data
-        bad = []
+        bad = [self.ok("trip 0")]                 # also ends poweredOn
         for what, ahead in (("tripSoon", 86400), ("tripOver", 0)):
             if not self.until("status", "notices", ""):
                 bad.append("a notice before '%s'" % what)

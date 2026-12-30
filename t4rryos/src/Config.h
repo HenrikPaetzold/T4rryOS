@@ -106,6 +106,8 @@ const float DAILY_PLAUSIBLE_MIN_AH        = 3.0f;
 const float STORAGE_HYSTERESIS_PERCENT = 5.0f;
 const float STORAGE_HYSTERESIS_DRIVING_PERCENT = 1.0f;
 const int   FULL_CHARGE_INTERVAL_DAYS  = 14;
+// Later by this in the last days of a trip, so the battery does not come home full.
+const int   FULL_CHARGE_GRACE_DAYS     = 3;
 
 // Priors for logic/SocDrift.
 const float DRIFT_PRIOR_PERCENT_PER_MONTH  = 3.0f;
@@ -130,6 +132,8 @@ const uint32_t BP_WARN_SUSTAIN_MS = 60UL * 1000UL;
 const float RESERVE_CLEAR_PERCENT = 2.0f;
 const float CUTOFF_CLEAR_V        = 13.2f;
 const float CHARGING_A            = 0.5f;   // as on the page
+// Longer than a load's surge above the shore charger's current.
+const uint32_t UNPLUGGED_AFTER_MS = 10UL * 60UL * 1000UL;
 
 // Voltage and time not verified.
 const float    LOADS_HYSTERESIS_PERCENT = 5.0f;

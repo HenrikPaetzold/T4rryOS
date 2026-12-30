@@ -55,12 +55,13 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   das Gerät immer an (Schalter #hw[Ein/Aus]).
 
   #text(8.5pt, fill: mute)[Auf einer Fahrt lädt das Gerät von sich aus bis 100 %, wenn
-  der Akku 14 Tage nicht voll war.]
+  der Akku 14 Tage nicht voll war, in den letzten 3 Tagen der Fahrt erst nach 17.]
 
-  *Der Wagen steht länger als 4 Wochen?* Dann nach der Fahrt auf die Seite schauen. Passt der
-  Ladestand, Hauptschalter und #hw[Ein/Aus] auf aus: Das Gerät braucht selbst etwas Strom.
-  Vor der nächsten Fahrt unbedingt wieder einschalten (es
-  meldet sich mit #beep(s, l, s)), *sonst lädt der Motor den Akku nicht.*
+  *Der Wagen steht länger als 4 Wochen?* Ohne geplante Fahrt zeigt die Seite den
+  *Einlagerungsmodus*. Passt der Ladestand, dort #btn2[OK] tippen, dann Hauptschalter und
+  #hw[Ein/Aus] auf aus. Vor der nächsten Fahrt unbedingt wieder einschalten (es
+  meldet sich mit #beep(s, l, s)), *sonst lädt der Motor den Akku nicht.* Danach lädt der Akku
+  einmal voll.
 ]
 
 #sec[Laden während der Fahrt]
@@ -69,6 +70,7 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
   ..row[Laden freigegeben · lädt][Es kommt Strom. Sonst: _kein Ladestrom_ (z. B. Motor aus).],
   ..row[Ladeziel erreicht, Laden pausiert][Voll genug für die geplante Fahrt. Das
     schont den Akku.],
+  ..row[Batterie wird geschont, Laden pausiert][Keine Fahrt geplant, voll genug zum Abstellen.],
   ..row[Laden pausiert: Zündung aus][Der Motor lädt nur mit Zündung.],
   ..row[Laden pausiert: zu kalt][Unter 5 °C schadet Laden dem Akku. Geht ab 8 °C weiter.],
   ..row[Laden pausiert: zu warm][Über 45 °C. Geht unter 42 °C von selbst weiter.],
@@ -103,14 +105,17 @@ Fahrt braucht, denn ein Lithium-Akku, der nicht dauernd voll steht, hält länge
 )
 // Wording as portal/js/texts.js.
 #panel[
-  Am Ende der Fahrt meldet sich das Gerät mit #beep(l, s), höchstens dreimal im
-  Abstand von 30 Minuten. #btn2[OK] auf der Seite oder ein Druck auf #hw[Portal Wake] beendet das Piepsen.
+  Diese Hinweise melden sich mit #beep(l, s), höchstens dreimal im
+  Abstand von 30 Minuten. Eine Antwort auf der Seite oder ein Druck auf #hw[Portal Wake] beendet das Piepsen.
   #v(3pt)
-  #grid(columns: (1fr, 1fr), gutter: 14pt,
+  #grid(columns: (1fr, 1fr), column-gutter: 14pt, row-gutter: 7pt,
     [*Morgen endet die Fahrt* \ #btn2[+ 1 Tag] oder mit #btn2[OK] bestätigen.
      Bei einer Fahrt von nur einem Tag entfällt das.],
-    [*Die Fahrt ist vorbei* \ Mit #btn2[OK] bestätigen oder eine #btn2[Neue Fahrt] planen.
-     Die Seite sagt, ob der Ladestand für eine Langzeiteinlagerung passt.],
+    [*Die Fahrt ist vorbei* \ #btn2[Einlagern], wenn der Wagen jetzt steht, oder eine
+     #btn2[Neue Fahrt] planen.],
+    [*Landstrom abstecken* \ Ohne geplante Fahrt: voll genug zum Einlagern.
+     Das Gerät kann Landstrom nicht abschalten.],
+    [*Willkommen zurück* \ Nach dem Einschalten: Fahrt einstellen, auch für einen Tag.],
   )
 ]
 
@@ -164,7 +169,7 @@ WLAN-Passwort wieder das von Seite #page-of(<connect>). Danach den Bypass-Schalt
     beep(s, s, s), [PIN zurückgesetzt],
     beep(l, s, l), [Portal startet nicht],
     beep(s, s, l), [Bypass an (Temperatur ok), alle 15 min],
-    beep(l, s),    [*Ins Portal schauen*, stündlich, am Fahrtende dreimal. #hw[Portal Wake] öffnet es],
+    beep(l, s),    [*Ins Portal schauen*, stündlich, bei Hinweisen dreimal. #hw[Portal Wake] öffnet es],
     beep(l, l, l), [*Laden bei schädlicher Temperatur: sofort handeln!*],
     beep(l, s, s, l), [*Schwerwiegender interner Fehler*],
   )

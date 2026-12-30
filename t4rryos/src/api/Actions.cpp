@@ -11,6 +11,7 @@
 #include "../logic/TripPlan.h"
 #include "../logic/WifiPassword.h"
 #include "../tasks/DiagLog.h"
+#include "Status.h"
 
 namespace {
 
@@ -50,17 +51,29 @@ bool readClock(ClockState& clk) {
   return xQueuePeek(clockQueue, &clk, 0) == pdTRUE && clk.valid;
 }
 
+// BatteryTask holds the facts; until its next tick the status shows them already answered.
+void answerFacts(const Notice& n) {
+  NoticeFacts f = noticeFacts(ClockState());
+  Settings unused;
+  n.answer(unused, f);
+  xQueueOverwrite(noticeFactsQueue, &f);
+  uint8_t row = (uint8_t)(&n - NOTICES);
+  xQueueSend(noticeAnswerQueue, &row, 0);
+}
+
 }
 
 ActionResult actStartTrip(long days) {
   if (days < 0 || days > TRIP_MAX_DAYS) return BAD_REQUEST;
   ClockState clk = {};
   bool haveClock = readClock(clk);
-  return updateSettings([&](Settings& s) {
+  ActionResult r = updateSettings([&](Settings& s) {
     s.tripDays = (int)days;
     s.tripEndUnix = (days > 0 && haveClock) ? clk.unixTime + days * SECONDS_PER_DAY : 0;
     return true;
   });
+  if (r.ok()) answerFacts(*noticeByName("poweredOn"));
+  return r;
 }
 
 ActionResult actEndTrip() {
@@ -77,12 +90,14 @@ ActionResult actMoveTripEnd(uint32_t end) {
   ClockState clk = {};
   if (!readClock(clk)) return BAD_REQUEST;
   if (end <= clk.unixTime || end > clk.unixTime + TRIP_MAX_DAYS * SECONDS_PER_DAY) return BAD_REQUEST;
-  return updateSettings([&](Settings& s) {
+  ActionResult r = updateSettings([&](Settings& s) {
     s.tripEndUnix = end;
     if (s.tripDays <= 0) s.tripDays = 1;              // marks the trip as running
     s.tripDays = tripDaysRemaining(s, clk.unixTime);  // used if the clock is lost
     return true;
   });
+  if (r.ok()) answerFacts(*noticeByName("poweredOn"));
+  return r;
 }
 
 ActionResult actAnswerNotice(const char* name) {
@@ -90,10 +105,14 @@ ActionResult actAnswerNotice(const char* name) {
   if (!n) return BAD_REQUEST;
   ClockState clk = {};
   if (!readClock(clk)) return BUSY;
-  return updateSettings([&](Settings& s) {
-    if (noticeStanding(*n, s, clk.unixTime)) n->answer(s);
+  NoticeFacts facts = noticeFacts(clk);
+  ActionResult r = updateSettings([&](Settings& s) {
+    NoticeFacts f = facts;
+    if (noticeStanding(*n, s, f)) n->answer(s, f);
     return true;
   });
+  if (r.ok()) answerFacts(*n);
+  return r;
 }
 
 ActionResult actApplySettings(const SettingsPatch& p) {
@@ -255,6 +274,11 @@ ActionResult actUnmute(Feature f) {
   if (f != Feature::Count && (uint8_t)f >= FEATURE_MUTABLE_COUNT) return {400, "not a mutable feature"};
   MuteCmd c = {f, true, false, 0};
   return enqueue(muteCmdQueue, &c);
+}
+
+ActionResult actSaveCharge() {
+  bool kept;
+  return actHandoff(kept);
 }
 
 ActionResult actHandoff(bool& kept) {

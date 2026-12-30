@@ -2,19 +2,35 @@
 
 #include <cstring>
 
-// tripDays 1: planned for one day, or answered within the last.
-bool tripSoon(const Settings& s, uint32_t nowUnix) {
-  return s.tripDays > 1 && s.tripEndUnix > nowUnix && s.tripEndUnix - nowUnix <= SECONDS_PER_DAY;
+bool tripRunning(const Settings& s, uint32_t nowUnix) {
+  return s.tripDays > 0 && (s.tripEndUnix == 0 || nowUnix < s.tripEndUnix);
 }
-void tripSoonAnswer(Settings& s) { s.tripDays = 1; }
 
-bool tripOver(const Settings& s, uint32_t nowUnix) {
-  return s.tripDays > 0 && s.tripEndUnix != 0 && nowUnix >= s.tripEndUnix;
+// Takes the place of the end of a trip from before.
+bool poweredOn(const Settings& s, const NoticeFacts& f) { return f.poweredOn && !tripRunning(s, f.nowUnix); }
+void poweredOnAnswer(Settings& s, NoticeFacts& f) {
+  f.poweredOn = false;
+  tripOverAnswer(s, f);
+}
+
+bool unplugShore(const Settings&, const NoticeFacts& f) { return f.unplugShore; }
+void unplugShoreAnswer(Settings&, NoticeFacts& f) { f.unplugShore = false; }
+
+// tripDays 1: planned for one day, or answered within the last.
+bool tripSoon(const Settings& s, const NoticeFacts& f) {
+  return s.tripDays > 1 && s.tripEndUnix > f.nowUnix && s.tripEndUnix - f.nowUnix <= SECONDS_PER_DAY;
+}
+void tripSoonAnswer(Settings& s, NoticeFacts&) { s.tripDays = 1; }
+
+bool tripOver(const Settings& s, const NoticeFacts& f) {
+  return s.tripDays > 0 && !tripRunning(s, f.nowUnix) && !f.poweredOn;
 }
 // By hand on the page: actEndTrip keeps the time until the answer.
-bool tripEnded(const Settings& s, uint32_t) { return s.tripDays == 0 && s.tripEndUnix != 0; }
+bool tripEnded(const Settings& s, const NoticeFacts& f) {
+  return s.tripDays == 0 && s.tripEndUnix != 0 && !f.poweredOn;
+}
 
-void tripOverAnswer(Settings& s) {
+void tripOverAnswer(Settings& s, NoticeFacts&) {
   s.tripDays = 0;
   s.tripEndUnix = 0;
 }
@@ -26,15 +42,15 @@ const Notice* noticeByName(const char* name) {
   return nullptr;
 }
 
-bool noticeStanding(const Notice& n, const Settings& s, uint32_t nowUnix) {
-  return nowUnix != 0 && n.standing(s, nowUnix);
+bool noticeStanding(const Notice& n, const Settings& s, const NoticeFacts& f) {
+  return f.nowUnix != 0 && n.standing(s, f);
 }
 
-void noticeNames(char (&out)[NOTICE_NAMES_LEN], const Settings& s, uint32_t nowUnix) {
+void noticeNames(char (&out)[NOTICE_NAMES_LEN], const Settings& s, const NoticeFacts& f) {
   size_t len = 0;
   out[0] = '\0';
   for (const Notice& n : NOTICES) {
-    if (!noticeStanding(n, s, nowUnix)) continue;
+    if (!noticeStanding(n, s, f)) continue;
     size_t need = strlen(n.name) + (len ? 1 : 0);
     if (len + need >= NOTICE_NAMES_LEN) return;
     if (len) out[len++] = ',';
@@ -50,9 +66,9 @@ bool noticeUses(Chime c) {
   return false;
 }
 
-void NoticeChimes::update(const Settings& s, uint32_t nowUnix) {
+void NoticeChimes::update(const Settings& s, const NoticeFacts& f) {
   for (int i = 0; i < NOTICE_COUNT; i++) {
-    bool standing = noticeStanding(NOTICES[i], s, nowUnix);
+    bool standing = noticeStanding(NOTICES[i], s, f);
     if (standing == state_[i].standing) continue;
     state_[i] = State();
     state_[i].standing = standing;

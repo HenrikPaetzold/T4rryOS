@@ -27,7 +27,8 @@ for days, reserve, storage, manual, measured in itertools.product(
         [0, 1, 2, 3, 5, 10, 30], [5, 20, 40], [40, 55, 80], [0, 7.5, 30], [0, 9, 14]):
     cases.append(dict(days=days, reserve=reserve, storage=storage, manual=manual,
                       measured=measured, usable=1, force=0, since=2))
-for days, usable, force, since in [(3, 0, 0, 2), (3, 1, 1, 2), (3, 1, 0, 14), (3, 1, 0, 13), (0, 1, 0, 14)]:
+for days, usable, force, since in [(3, 0, 0, 2), (3, 1, 1, 2), (4, 1, 0, 14), (4, 1, 0, 13), (0, 1, 0, 14),
+                                  (3, 1, 0, 14), (3, 1, 0, 16), (3, 1, 0, 17), (1, 1, 0, 17), (0, 1, 0, 17)]:
     cases.append(dict(days=days, reserve=20, storage=55, manual=0, measured=14,
                       usable=usable, force=force, since=since))
 
@@ -64,27 +65,38 @@ for c in cases:
     check(c["fwWhy"] == c["devWhy"], "page-dev %s != firmware %s  (%s)" % (c["devWhy"], c["fwWhy"], tag))
 
 notice_now, notices = 1800000000, []
-for days, left, clocked in itertools.product(
-        [0, 1, 2, 7], [None, -90000, -1, 0, 1, day - 1, day, day + 1, 5 * day], [True, False]):
-    notices.append((days, 0 if left is None else notice_now + left, notice_now if clocked else 0))
+for days, left, clocked, on, shore in itertools.product(
+        [0, 1, 2, 7], [None, -90000, -1, 0, 1, day - 1, day, day + 1, 5 * day], [True, False], [0, 1], [0, 1]):
+    notices.append((days, 0 if left is None else notice_now + left, notice_now if clocked else 0, on, shore))
 with tempfile.TemporaryDirectory() as tmp:
     exe = os.path.join(tmp, "notice_cases")
     subprocess.run([cxx, "-std=c++17", "-DT4_DEFAULTS", "-I" + str(ROOT / "test" / "fakes"),
                     str(ROOT / "test" / "consistency" / "notice_cases.cpp"), "-o", exe], check=True)
-    fw_notices = subprocess.run([exe], input="\n".join("%d %d %d" % n for n in notices),
+    fw_notices = subprocess.run([exe], input="\n".join("%d %d %d %d %d" % n for n in notices),
                                 capture_output=True, text=True, check=True).stdout.split()
 real_now = serve_page.now
 seen = set()
-for (d, end, t), fw in zip(notices, fw_notices):
+for (d, end, t, on, shore), fw in zip(notices, fw_notices):
     serve_page.settings.update(tripDays=d, tripEndUnix=end)
+    serve_page.facts.update(poweredOn=bool(on), unplugShore=bool(shore))
     serve_page.now = lambda t=t: t
     names = serve_page.standing_notices()
     for n in names:
         serve_page.answer_notice(n)
     seen.update(names)
-    dev = "%s|%d|%d" % (",".join(names), serve_page.settings["tripDays"], serve_page.settings["tripEndUnix"])
-    check(dev == fw, "notices: page-dev %s, firmware %s (days=%d end=%d now=%d)" % (dev, fw, d, end, t))
+    dev = "%s|%d|%d|%d%d" % (",".join(names), serve_page.settings["tripDays"], serve_page.settings["tripEndUnix"],
+                             serve_page.facts["poweredOn"], serve_page.facts["unplugShore"])
+    check(dev == fw, "notices: page-dev %s, firmware %s (days=%d end=%d now=%d on=%d shore=%d)"
+          % (dev, fw, d, end, t, on, shore))
 serve_page.now = real_now
+serve_page.facts.update(poweredOn=False, unplugShore=False)
+sources = re.findall(r'^  \{"(\w+)", feeds', (ROOT / "t4rryos/src/logic/ChargeSource.h").read_text(), re.M)
+parking_src = (ROOT / "portal/js/texts.js").read_text().split("\n  parking: {")[1]
+source_row = re.search(r"source: \{(.*?)\}", parking_src).group(1)
+check(["none"] + re.findall(r"(\w+): ", source_row) == sources, "charge sources: firmware %s, texts.js %s" % (sources, source_row))
+for amps, ign, bypass, other in itertools.product([None, 0.5, 9.0], [None, False, True], [False, True], [False, True]):
+    got = serve_page.charge_source(dict(currentA=amps, ignitionOn=ign, bypassClosed=bypass), other)
+    check(got in sources, "page-dev names an unknown charge source %s" % got)
 notice_names = re.findall(r'\{"(\w+)"', (ROOT / "t4rryos/src/logic/Notices.h").read_text())
 js_rows = (ROOT / "portal/js/notices.js").read_text()
 js_rows = re.findall(r"^  (\w+): \{", js_rows[:js_rows.index("function noticeHtml")], re.M)

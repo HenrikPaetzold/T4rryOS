@@ -628,6 +628,8 @@ class Diag(App):
         kv(g, "output", Text("RELEASED" if enabled else "HELD", style="bold " + (C_OK if enabled else C_WARN)))
         kv(g, "", verdicts.charge_line(s))
         kv(g, "target", fmt(s.get("targetPercent"), 0, " %"))
+        src, left = s.get("chargeSource", "none"), s.get("chargeLeftMin")
+        kv(g, "charger", "%s, %d min left" % (src, left) if left else src)
         ign = s.get("ignitionOn")
         kv(g, "ignition", "sense not installed" if ign is None else ("on, %s" % fmt(s.get("starterV"), 2, " V") if ign else "off"))
         kv(g, "bypass", Text("closed: protection bypassed", style="bold " + C_WARN) if s.get("bypassClosed") else "open")

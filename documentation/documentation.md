@@ -105,7 +105,7 @@ counter every tick, `1 − k` is the charge efficiency.
 counter not synced, stale or implausible   100 %
 charge fully now                           100 %
 no trip                                    storage target
-trip, 14 days without sync                 100 %
+trip, 14 days without sync                 100 %, in the last 3 days of the trip after 17
 trip                                       days × daily use + reserve, at least the storage target
 ```
 
@@ -117,6 +117,21 @@ ignition on. A target of 100 % never blocks: the BMS has to balance and the coun
 
 The charge output needs temperature, storage gate and ignition. Once off it stays off for
 `MIN_OFF_MS`. Ignition: on at 10 V, off below 7 V.
+
+## What is charging
+
+`logic/ChargeSource` names the charger from the current, the ignition and the bypass. The status
+reports it as `chargeSource`, with `chargeLeftMin` to the target at this current; without a trip to
+the storage target. `capping` says whether the firmware holds a target at all.
+
+| `chargeSource` | When |
+|---|---|
+| `none` | at most 0.5 A into the battery |
+| `engine` | ignition on |
+| `shore` | ignition off |
+| `unknown` | no ignition input, bypass closed, or `charge_other` in `[io]` |
+
+Another charger, for example solar over VE.Direct, is a row in `CHARGE_SOURCES`.
 
 ## IO1–IO4
 
@@ -198,7 +213,7 @@ fields and buttons from data attributes; `js/spec.js` is generated from `SETTING
 | `POST /api/trip` | `days` (0 ends it, with a notice) or `endUnix` |
 | `POST /api/notice` | `name`: answers a [notice](#notices) |
 | `POST /api/settings`, `/api/wifi` | with `pin` |
-| `POST /api/action` | `sync`, `clearlog`, `forget`, `wipe` with `pin`; `ackfw` without |
+| `POST /api/action` | `sync`, `clearlog`, `forget`, `wipe` with `pin`; `full`, `save` (the charge, before switching off), `ackfw` without |
 | `POST /api/time` | clock and time zone from the phone |
 | `POST /api/pin` | set, check or change; five misses lock it for a minute |
 
@@ -247,7 +262,7 @@ The device chimes for two reasons only: the page asks for an action, or someone 
 | `· ·` / `—` | press accepted / refused | once | 4 |
 | `· · ·` | PIN cleared | once | 4 |
 | `— · —` | access point did not start | once | 4 |
-| `· — ·` | powered up | once | 4 |
+| `· — ·` | powered up; without a trip `— ·` follows once the clock is set | once | 4 |
 
 Only the highest due chime plays. Each group (`logic/Features`) has a stored switch and a mute
 that ends with a restart; critical and firmware alarm can only be muted. Quiet hours hold back
@@ -266,23 +281,33 @@ standing ones in `notices`, separated by commas; `POST /api/notice` answers one.
 
 | Notice | Stands | An answer |
 |---|---|---|
+| `poweredOn` | the power came on and no trip is running; takes the place of `tripOver` and `tripEnded` | until the next power-up; ends a trip from before |
+| `unplugShore` | no trip, trusted counter, at the storage target on shore power, which nothing switches off | until the charger was unplugged for 10 min, the ignition came on or the charge fell 5 points |
 | `tripSoon` | a day or less left; not for a trip planned for one day | sets `tripDays` to 1 |
 | `tripOver` | the end has passed | ends the trip |
 | `tripEnded` | ended by hand on the page; no chime; `tripDays` 0 with `tripEndUnix` kept | clears `tripEndUnix` |
 
-After a trip the text goes by the state of charge (`parkingText` in `js/notices.js`):
+It stops chiming when its count is used up, after a press, or once answered. A chime held back does
+not count, a fault's chime of the same pattern does. `faults intervalMin` shortens the interval if
+it is below the notice's. The notification stays until it is answered. The answers to a trip
+survive a restart; the count, a press, `poweredOn` and the answer to `unplugShore` do not. Without a clock no notice stands.
+
+### Storage mode
+
+Without a trip the page shows a card that only a new trip removes (`parkedHtml` in
+`js/notices.js`). It is no notice: nothing chimes. It says how far the battery charges, what is
+charging, and by the state of charge what to do before months of standing (`parkingText`):
 
 | State of charge | Text |
 |---|---|
-| storage target ± 15 points | parked for over four weeks: main switch and device off |
+| storage target ± 15 points | over four weeks: main switch and device off. *OK* stores the charge at once |
 | above | run the loads, for how long: down to the storage target, at most to the lower edge, on the strongest day's use, rounded down. No figure without a trusted counter and measured use |
-| below, at least 35 % | charge first |
+| below, at least 35 % | charge first; while charging, how long |
 | unknown | below 13.05 V charge first, otherwise switch off; while charging or without a reading: look again |
 
-It stops chiming when its count is used up, after a press, or once answered. A chime held back does
-not count, a fault's chime of the same pattern does. `faults intervalMin` shortens the interval if
-it is below the notice's. The notification stays until it is answered. An answer survives a restart;
-the count and a press do not. Without a clock no notice stands.
+After a power-up the counter is an estimate, so the battery charges to 100 % once, with or without
+a trip. `offDays` counts from the last stored charge: without *OK* that can be days before the
+switch-off.
 
 ## Watchdog
 
@@ -412,6 +437,7 @@ device, and `test/consistency` for everything that exists twice. CI also compile
 |---|---|
 | rule | `logic/` with a test, wired into its task |
 | battery setting | `SETTING_SPECS` (`Settings.h`), console `SETTINGS_KEYS` |
+| charger | `CHARGE_SOURCES` (`logic/ChargeSource.h`), `parking.source` in `js/texts.js`, page-dev |
 | notice | `NOTICES` (`logic/Notices.h`), `NOTICES` (`js/notices.js`), text in `js/texts.js`, page-dev |
 | portal button | `ACTIONS` (`portal/Api.cpp`), text in `js/texts.js` |
 | serial command | `SERIAL_COMMANDS`, `COMMANDS`, console `HELP`, demo device, Serviceanleitung |
